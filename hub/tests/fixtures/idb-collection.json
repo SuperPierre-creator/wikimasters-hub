@@ -1,0 +1,107 @@
+{
+ "items": [
+  {
+   "id": "a1",
+   "cardId": "g-a1",
+   "title": "Abbaye de Valmont",
+   "rarity": "C",
+   "image": null,
+   "url": "https://fr.wikipedia.org/wiki/Abbaye%20de%20Valmont",
+   "category": "Lieu",
+   "count": 1,
+   "starred": false,
+   "shiny": false,
+   "tags": [],
+   "obtainedAt": "2026-12-20T10:00:00Z"
+  },
+  {
+   "id": "b2",
+   "cardId": "g-b2",
+   "title": "Météorite de Příbram",
+   "rarity": "UR",
+   "image": null,
+   "url": "https://fr.wikipedia.org/wiki/M%C3%A9t%C3%A9orite%20de%20P%C5%99%C3%ADbram",
+   "category": "Lieu",
+   "count": 1,
+   "starred": false,
+   "shiny": false,
+   "tags": [
+    "Sciences"
+   ],
+   "obtainedAt": "2026-12-20T10:00:00Z"
+  },
+  {
+   "id": "f6",
+   "cardId": "g-f6",
+   "title": "Phare de Cordouan",
+   "rarity": "PC",
+   "image": null,
+   "url": "https://fr.wikipedia.org/wiki/Phare%20de%20Cordouan",
+   "category": "Lieu",
+   "count": 1,
+   "starred": false,
+   "shiny": false,
+   "tags": [],
+   "obtainedAt": "2026-12-20T10:00:00Z"
+  },
+  {
+   "id": "c3",
+   "cardId": "g-c3",
+   "title": "Château de Brandebourg",
+   "rarity": "L",
+   "image": null,
+   "url": "https://fr.wikipedia.org/wiki/Ch%C3%A2teau%20de%20Brandebourg",
+   "category": "Lieu",
+   "count": 1,
+   "starred": true,
+   "shiny": true,
+   "tags": [],
+   "obtainedAt": "2026-12-20T10:00:00Z"
+  },
+  {
+   "id": "a1",
+   "cardId": "g-a1",
+   "title": "Abbaye de Valmont",
+   "rarity": "C",
+   "image": null,
+   "url": "https://fr.wikipedia.org/wiki/Abbaye%20de%20Valmont",
+   "category": "Lieu",
+   "count": 3,
+   "starred": false,
+   "shiny": false,
+   "tags": [],
+   "obtainedAt": "2026-12-20T10:00:00Z"
+  },
+  {
+   "id": "e5",
+   "cardId": "g-e5",
+   "title": "東京タワー",
+   "rarity": "R",
+   "image": null,
+   "url": "https://fr.wikipedia.org/wiki/%E6%9D%B1%E4%BA%AC%E3%82%BF%E3%83%AF%E3%83%BC",
+   "category": "Lieu",
+   "count": 1,
+   "starred": false,
+   "shiny": false,
+   "tags": [],
+   "obtainedAt": "2026-12-20T10:00:00Z"
+  },
+  {
+   "id": "g7",
+   "cardId": "g-g7",
+   "title": "Pont de Ganymède",
+   "rarity": "C",
+   "image": null,
+   "url": "https://fr.wikipedia.org/wiki/Pont%20de%20Ganym%C3%A8de",
+   "category": "Lieu",
+   "count": 2,
+   "starred": false,
+   "shiny": false,
+   "tags": [],
+   "obtainedAt": "2026-12-20T10:00:00Z"
+  }
+ ],
+ "loadedAt": 1797782999999,
+ "complete": true,
+ "partialNote": null
+}

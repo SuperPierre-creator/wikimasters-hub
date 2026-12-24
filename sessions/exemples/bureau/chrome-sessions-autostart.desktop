@@ -1,0 +1,11 @@
+# Lancement de toutes les sessions à l'ouverture du bureau (facultatif).
+# Copier dans ~/.config/autostart/ et remplacer <DOSSIER_DU_PROJET> par le chemin absolu du projet.
+[Desktop Entry]
+Type=Application
+Name=Sessions Chrome WikiMasters
+Comment=Ouvre toutes les sessions Chrome du projet
+Exec=<DOSSIER_DU_PROJET>/sessions/chrome-sessions --boot
+Icon=google-chrome
+Terminal=false
+Categories=Network;WebBrowser;
+X-GNOME-Autostart-enabled=true

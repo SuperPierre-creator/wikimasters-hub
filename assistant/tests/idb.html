@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Tests — base IndexedDB réelle (collection, 0.79.0)</title>
+<style>body{font:14px system-ui;margin:20px}.ok{color:#15803d}.ko{color:#b91c1c;font-weight:700}#sum{font-size:18px;font-weight:700}</style></head>
+<body>
+<h1>Collection dans la vraie base IndexedDB (lib/db.js + lib/colstore.js)</h1>
+<p id="sum">…</p>
+<ol id="out"></ol>
+<pre id="mes"></pre>
+<script type="module">
+// 0.79.0 : lancé par tools/run_tests.sh via tools/test_idb.py (Chrome sans affichage, profil temporaire, SANS
+// temps virtuel : le temps virtuel de tests.html n'attend pas IndexedDB). Aucune requête au site ni au hub.
+// Ancienne base « wma » version 1 (comme 0.78.0) → mise à niveau, migration d'une collection avec doublons, lignes changées
+// seulement, relecture par un « nouveau service worker », transaction annulée en entier, mesures de temps.
+const results = [], mes = {};
+const test = async (name, fn) => { try { await fn(); results.push([name, true]); } catch (e) { results.push([name, false, (e && e.message) || String(e)]); } };
+const eq = (a, b, msg = "") => { const sa = JSON.stringify(a), sb = JSON.stringify(b); if (sa !== sb) throw new Error(`${msg} attendu ${sb}, obtenu ${sa}`); };
+const ok = (v, msg) => { if (!v) throw new Error(msg || "condition fausse"); };
+const req = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+try {
+  // Base de 0.78.0 : version 1, trois tables, un prix.
+  await req(indexedDB.deleteDatabase("wma"));
+  const v1 = await new Promise((res, rej) => {
+    const r = indexedDB.open("wma", 1);
+    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore("pulls", { keyPath: "seq", autoIncrement: true }).createIndex("at", "at"); d.createObjectStore("prices"); d.createObjectStore("summaries"); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  await new Promise((res, rej) => { const t = v1.transaction("prices", "readwrite"); t.objectStore("prices").put({ avg: 42, count: 3 }, "c-lac|R"); t.oncomplete = res; t.onerror = () => rej(t.error); });
+  v1.close();
+  const { db, openDb } = await import("../extension/lib/db.js");
+  const CS = await import("../extension/lib/colstore.js");
+  await test("mise à niveau 1 → 2 : table « collection » ajoutée, autres tables intactes", async () => {
+    const d = await openDb();
+    eq([d.version, [...d.objectStoreNames].sort()], [2, ["collection", "prices", "pulls", "summaries"]], "base :");
+    eq(await db.get("prices", "c-lac|R"), { avg: 42, count: 3 }, "prix gardé :");
+  });
+  // Grosse collection (taille réglable : ?n=29080) avec des identifiants en double.
+  const N = Math.max(50, Number(new URLSearchParams(location.search).get("n")) || 3000);
+  const RAR = ["C", "PC", "R", "SR", "UR", "L"];
+  const mk = (i) => ({ id: `${(i * 2654435761 >>> 0).toString(16).padStart(8, "0")}-6b1c-4e7a-9d2f-${String(i).padStart(12, "0")}`, cardId: `${(i % 9000).toString(16).padStart(8, "0")}-0c4e-4b8a-8f11-3a6d2e9b7c50`,
+    title: `Château de Brandebourg ${i}`, rarity: RAR[i % 6], image: `https://upload.wikimedia.org/wikipedia/commons/thumb/${i % 10}/${i % 100}/330px-Ch%C3%A2teau_${i}.jpg`,
+    url: `https://fr.wikipedia.org/wiki/Ch%C3%A2teau_de_Brandebourg_${i}`, category: "Château en Allemagne", count: 1 + (i % 4), starred: i % 41 === 0, shiny: false,
+    tags: i % 3 ? [] : ["Histoire"], obtainedAt: new Date(1797000000000 + i * 60000).toISOString() });
+  const items = Array.from({ length: N }, (_, i) => mk(i));
+  for (const at of [17, 230, 999]) items.splice(at + 5, 0, { ...items[at], count: 7 });   // doublons d'identifiant (constatés sur de vrais comptes)
+  const old = { items, loadedAt: 1797781731210, complete: true };
+  mes.cartes = items.length;
+  mes.octetsJson = JSON.stringify(old).length;
+  const storage = { old: JSON.parse(JSON.stringify(old)), removed: 0, revs: 0, getOld: async () => storage.old, removeOld: async () => { storage.removed += 1; storage.old = undefined; }, setRev: async () => { storage.revs += 1; } };
+  const applies = [];
+  const table = { rows: () => db.colRows(), apply: (plan, strict) => { applies.push({ clear: !!plan.clear, puts: plan.puts.length, dels: plan.dels.length, meta: !!plan.meta, strict: !!strict }); return db.colApply(plan, strict); } };
+  let t0 = performance.now();
+  const sw1 = CS.createColStore({ table, storage, delayMs: 1e9 });
+  const col1 = await sw1.read();
+  mes.migrationMs = Math.round(performance.now() - t0);
+  await test("migration : table remplie en une transaction sûre, relecture identique (doublons compris), ancienne clé retirée", async () => {
+    ok(CS.sameCollection(col1, old), "collection rendue différente de l'ancienne clé");
+    eq([applies.length, applies[0], storage.removed], [1, { clear: true, puts: items.length, dels: 0, meta: true, strict: true }, 1], "écriture :");
+    const rows = await db.colRows();
+    eq(rows.length, items.length + 1, "lignes (une par exemplaire + ligne 0) :");
+    eq(rows[0][0], 0, "ligne 0 en premier :");
+    ok(CS.sameCollection(CS.collectionFromRows(rows).col, old), "table relue différente");
+  });
+  t0 = performance.now();
+  const sw2 = CS.createColStore({ table, storage, delayMs: 1e9 });   // redémarrage du service worker
+  const col2 = await sw2.read();
+  mes.relectureMs = Math.round(performance.now() - t0);
+  await test("nouveau service worker : relecture de la table identique, rien d'écrit", async () => {
+    ok(CS.sameCollection(col2, old), "relecture différente");
+    eq(applies.length, 1, "écritures :");
+  });
+  await test("10 cartes changées : une transaction de 10 lignes ; table toujours identique à la copie en mémoire", async () => {
+    const it = col2.items.slice();
+    for (const i of [1, 2, 3, 100, 101, 500, 1000, 2000, 2500, items.length - 1]) it[i] = { ...it[i], tags: ["Vendue bientôt"], starred: true };
+    sw2.set({ ...col2, items: it });
+    t0 = performance.now();
+    await sw2.flush();
+    mes.flush10Ms = Math.round(performance.now() - t0);
+    eq(applies.slice(1), [{ clear: false, puts: 10, dels: 0, meta: false, strict: false }], "écriture :");
+    eq(storage.revs, 1, "colRev :");
+    ok(CS.sameCollection(CS.collectionFromRows(await db.colRows()).col, { ...col2, items: it }), "table différente");
+    const sw3 = CS.createColStore({ table, storage, delayMs: 1e9 });
+    ok(CS.sameCollection(await sw3.read(), { ...col2, items: it }), "relecture après redémarrage différente");
+  });
+  await test("transaction annulée en entier (valeur impossible à copier au milieu) : table inchangée", async () => {
+    const before = JSON.stringify(await db.colRows());
+    let failed = false;
+    try { await db.colApply({ clear: true, puts: [["a#0", { o: 0, c: { id: "a" } }], ["b#0", { o: 1, c: { id: "b", f: () => 1 } }]], dels: [], meta: { n: 2, top: {} } }); } catch (_e) { failed = true; }
+    ok(failed, "écriture impossible acceptée");
+    eq(JSON.stringify(await db.colRows()) === before, true, "table modifiée par une transaction en échec :");
+  });
+  await test("migration coupée avant le retrait de la clé : reprise (table vidée puis remplie), aucune ligne en double", async () => {
+    const st2 = { ...storage, old: JSON.parse(JSON.stringify(old)) };
+    st2.getOld = async () => st2.old; st2.removeOld = async () => { st2.old = undefined; };
+    const sw4 = CS.createColStore({ table, storage: st2, delayMs: 1e9 });
+    ok(CS.sameCollection(await sw4.read(), old), "reprise : collection différente");
+    eq([(await db.colRows()).length, st2.old], [items.length + 1, undefined], "lignes / clé :");
+  });
+} catch (e) { results.push(["banc", false, (e && e.stack) || String(e)]); }
+const out = document.getElementById("out");
+for (const [name, pass, err] of results) {
+  const li = document.createElement("li");
+  li.className = pass ? "ok" : "ko";
+  li.textContent = pass ? `OK — ${name}` : `ÉCHEC — ${name} : ${err}`;
+  out.append(li);
+}
+const failed = results.filter((r) => !r[1]).length;
+document.getElementById("sum").textContent = `${results.length - failed} / ${results.length} tests réussis`;
+document.getElementById("mes").textContent = JSON.stringify(mes);
+window.__idbDone = { total: results.length, failed, mes };
+</script>
+</body>
+</html>

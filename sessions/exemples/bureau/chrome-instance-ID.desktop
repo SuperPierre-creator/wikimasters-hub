@@ -1,0 +1,11 @@
+# Raccourci d'une session (le hub crée ce fichier tout seul avec « Ajouter un compte »).
+# Copier dans ~/.local/share/applications/chrome-instance-<id>.desktop, remplacer <id> et <DOSSIER_DU_PROJET>.
+[Desktop Entry]
+Type=Application
+Name=Chrome <id>
+Comment=Session Chrome « <id> » (wiki-masters)
+Exec=<DOSSIER_DU_PROJET>/sessions/chrome-sessions <id>
+Icon=google-chrome
+StartupWMClass=chrome-instance-<id>
+Terminal=false
+Categories=Network;WebBrowser;

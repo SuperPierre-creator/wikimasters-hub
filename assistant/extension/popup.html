@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>WikiMasters Assistant</title>
+<link rel="stylesheet" href="ui.css">
+<style>
+  body { width: 420px; padding: 14px; }
+  .top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 8px; }
+  .status-line { color: var(--muted); font-size: 13.5px; margin: 2px 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .two input { width: 100%; }
+  .stats div { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; }
+  .stats div > span:first-child { width: 110px; flex: none; }
+  .actions.small button { padding: 7px 2px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="top"><h1 class="grow">WikiMasters Assistant <span id="ver" style="color:#8b93a7;font-size:.72em;font-weight:500"></span></h1><span id="status" class="pill">…</span></div>
+<div class="status-line" id="next">—</div>
+<div class="status-line" id="packs"></div>
+
+<div id="pause" class="alert warn" hidden style="margin-top:8px">
+  <div id="pause-reason"></div>
+  <div class="row" style="margin-top:6px"><button id="resume">Reprendre</button><a href="https://www.wiki-masters.com/pulls" target="_blank">Ouvrir le site</a></div>
+</div>
+
+<!-- Actions principales -->
+<div class="actions">
+  <button class="big" id="openNow" title="Ouverture en direct dans l'onglet Paquets du site"><b>📦</b>Ouvrir</button>
+  <button class="big ghost" id="claimAll" title="Clique chaque « Réclamer » de la page Succès, puis referme l'onglet"><b>🏆</b>Succès</button>
+  <button class="big ghost" data-tab="market" title="Vente auto, remise en vente, mes ventes, résumé des ventes"><b>🔨</b>Enchères</button>
+  <button class="big ghost" data-tab="ranking" title="Tableau de bord complet"><b>📊</b>Tableau</button>
+</div>
+<div class="small muted" id="openMsg"></div>
+<div class="small muted" id="claimMsg"></div>
+
+<!-- Ouverture automatique -->
+<details class="sec" open>
+  <summary>⏱ Ouverture automatique</summary>
+  <div class="body">
+    <label class="switch"><input type="checkbox" id="autoOpen"><span><b>Ouvrir les paquets automatiquement</b></span></label>
+    <label class="field" style="margin-top:4px">Moment d'ouverture
+      <select id="openTiming"><option value="smart">Au bon moment (juste avant la réserve pleine)</option><option value="random">Aléatoire entre deux durées</option></select>
+    </label>
+    <div class="two" style="margin-top:8px" id="randomBox">
+      <label class="field">Entre (min)<input type="number" id="minMinutes" min="10" step="1"></label>
+      <label class="field">et (min)<input type="number" id="maxMinutes" min="10" step="1"></label>
+    </div>
+    <label class="switch"><input type="checkbox" id="nightPause"><span><b>Pause de nuit</b> (horaire au hasard) : ≈ 115-119 paquets / 24 h, sous la limite du site (120)</span></label>
+    <p class="small muted" id="nightInfo" style="margin:0 0 4px 44px"></p>
+    <label class="switch"><input type="checkbox" id="nightCollection"><span>Recharger toute la collection chaque jour, après la pause de nuit (étiquettes et favoris à jour ; ≈ 1 requête par 50 cartes)</span></label>
+    <label class="switch"><input type="checkbox" id="autoClaim"><span>Réclamer les succès après une ouverture</span></label>
+    <p class="small muted" style="margin:4px 0 0">Ouverture <b>en direct</b> dans l'onglet « Paquets » du site : l'extension appuie sur Espace pour vous. Automatique : l'onglet reste en arrière-plan ; bouton « Ouvrir » : il s'affiche. Vos ouvertures à la main sont aussi enregistrées.</p>
+  </div>
+</details>
+
+<!-- Enchères auto et liste de souhaits -->
+<details class="sec">
+  <summary>🎯 Enchères auto et liste de souhaits</summary>
+  <div class="body">
+    <label class="field">Budget par jour des enchères auto (W, 0 = sans limite)<input type="number" id="snipeBudget" min="0" step="1"></label>
+    <p class="small muted" id="budgetInfo" style="margin:4px 0 8px"></p>
+    <label class="field">Mise des enchères auto
+      <select id="snipeBidMode"><option value="request">Par requête (une enchère qui demande une vérification passe au bouton « Miser », les autres restent par requête)</option><option value="click">Toujours en cliquant sur le bouton « Miser » du site</option></select>
+    </label>
+    <label class="switch"><input type="checkbox" id="wishWatch"><span>Surveiller les cartes de ma liste de souhaits mises en vente</span></label>
+    <label class="switch"><input type="checkbox" id="wishSnipe"><span><b>Enchère auto</b> sur ces cartes</span></label>
+    <div class="two">
+      <label class="field">Max (% du prix moyen, 0 = sans limite)<input type="number" id="wishSnipePct" min="0" max="1000" step="1"></label>
+      <label class="field">Miser (s avant la fin)<input type="number" id="wishSnipeLeadSec" min="5" max="600" step="1"></label>
+    </div>
+    <label class="field" style="margin-top:6px">Max en W (0 = sans plafond) : avec un %, le plus bas des deux s'applique ; il faut au moins l'un des deux<input type="number" id="wishSnipeMaxW" min="0" step="1"></label>
+    <div class="row" id="wishSnipeConfirmBox" hidden style="margin-top:8px"><button id="wishSnipeConfirm"></button><button class="ghost" id="wishSnipeNo">Annuler</button></div>
+    <p class="small muted" style="margin:6px 0 0">Mise du minimum, sans onglet, jamais au-delà du max ni du budget ; rien sans prix moyen connu (sauf % à 0 : max en W seul) ; jamais une carte déjà possédée (sauf exception choisie dans le panneau 🎯). Pour une enchère précise : bouton « 🎯 Enchère auto » sur sa page du site.</p>
+  </div>
+</details>
+
+<!-- Affichage sur le site -->
+<details class="sec">
+  <summary>🖥 Affichage sur le site</summary>
+  <div class="body">
+    <label class="switch"><input type="checkbox" id="showToolbar"><span>Barre de raccourcis en haut des pages</span></label>
+    <label class="switch"><input type="checkbox" id="showSitePrices"><span>Prix moyen sur chaque carte (nc = non chargé, - = aucune vente)</span></label>
+    <label class="switch"><input type="checkbox" id="showSiteKeywords"><span>Mot-clé d'origine sur les cartes (bas de carte ; échanges : fenêtre de composition seulement)</span></label>
+    <label class="switch"><input type="checkbox" id="showClearWishlist"><span>Bouton « Vider la liste » (liste de souhaits, page Toutes les cartes)</span></label>
+  </div>
+</details>
+
+<!-- Dernière ouverture et statistiques -->
+<details class="sec">
+  <summary>📈 Dernière ouverture et cartes tirées</summary>
+  <div class="body">
+    <div id="last" class="small muted">Aucune pour l'instant.</div>
+    <div class="stats small" style="margin-top:8px">
+      <div><span class="muted">Dernière :</span><div class="rarity-bars" id="rLast"></div></div>
+      <div><span class="muted">Aujourd'hui :</span><div class="rarity-bars" id="rToday"></div></div>
+      <div><span class="muted">Depuis le début :</span><div class="rarity-bars" id="rAll"></div></div>
+    </div>
+  </div>
+</details>
+
+<!-- Raccourcis -->
+<div class="actions small" style="margin:4px 0 0">
+  <button class="ghost" data-tab="discard">🗑 Défausse</button>
+  <button class="ghost" data-tab="progress">🧩 Progression</button>
+  <button class="ghost" data-tab="autotag">🏷 Étiquettes</button>
+  <button class="ghost" data-tab="journal">📜 Journal</button>
+</div>
+<div class="row small" style="gap:6px;margin-top:8px">
+  <span class="muted">Site :</span>
+  <a class="btnlink" href="https://www.wiki-masters.com/pulls" target="_blank" rel="noopener">Paquets</a>
+  <a class="btnlink" href="https://www.wiki-masters.com/marketplace" target="_blank" rel="noopener">Marché</a>
+  <a class="btnlink" href="https://www.wiki-masters.com/global-collection" target="_blank" rel="noopener">Toutes les cartes</a>
+  <a class="btnlink" href="https://www.wiki-masters.com/friends" target="_blank" rel="noopener">Amis</a>
+</div>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

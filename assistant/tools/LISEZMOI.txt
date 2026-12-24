@@ -1,0 +1,13 @@
+Outils de maintenance (hors extension, aucun n'est nécessaire à l'usage normal) :
+- run_tests.sh                      : tests de l'extension dans un Chrome sans affichage (dernière ligne « VERDICT : OK »).
+- test_idb.py <port> [n]            : tests sur une vraie base IndexedDB (lancé par run_tests.sh) ; avec n, mesures de temps.
+- _boot.html                        : vérifie que les modules de l'extension se chargent (lancé par run_tests.sh).
+- cdp.py                            : client DevTools minimal (onglet, évaluation de JavaScript) ; « cdp.py --chrome »
+                                      affiche le chemin de Chrome trouvé (variable WMA_CHROME pour l'imposer).
+- mesure_tableau.py [n]             : temps de rendu du tableau de bord sur l'aperçu à n cartes simulées (Chrome sans affichage).
+- peut_redemarrer.py <session>      : OK si le Chrome peut être redémarré sans couper une action de l'extension (lecture seule).
+- chrome_debug.sh <s> <port> on|off : relance le Chrome d'une session avec/sans l'interface de débogage locale (Linux, systemd).
+- verif_tags.py <port> <fichier>    : lit sur le site les étiquettes de quelques cartes (lecture seule, Chrome en débogage).
+- publier.sh                        : publication de l'extension d'un dossier de travail vers le dossier chargé (facultatif).
+Mise à jour normale de l'extension : bouton « ⬆ Mettre à jour les extensions » du hub (ou automatique).
+Outil de lecture du stockage d'une extension sur le disque : ../outils/lire_stockage.py <dossier LevelDB>.

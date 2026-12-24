@@ -1,0 +1,60 @@
+{
+  "manifest_version": 3,
+  "name": "WikiMasters Assistant",
+  "version": "0.80.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyailt0CyVs8bWk5Xqp1E0tDzHxD1xxNymroXvvEtBzx4PhenjnVG66H+wY4gsz5X821yFUMXO0XQHC4axCppA5b0V7uY1HHf4xtF9h5e6Rj1XW7lSSkR75kBbyw2DEoZTWNsQLYgk9NcwY50S+ROucFBgBMMBf4s53Wi/z8al5RMsxj8uAJc1+gfejuLYJFu4L6e+06fcJZ/6IIuMq5IBvbTaNEoQgFaNG+RGSdmH4A7kdXr+ag/snTgneYUKI0ASzSxA65Bk2DoZQUzfy5NtST+SxTSMLEpYUs/Jwx7hL+vbH0ega+KmsOt9wKai+pmfO5bSNK5o4lWDCSzR8RfiwIDAQAB",
+  "description": "Ouverture automatique des paquets, historique des tirages, prix moyens, classement des cartes les plus chères et mise en vente pour WikiMasters.",
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "alarms",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://www.wiki-masters.com/*",
+    "http://127.0.0.1:8090/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.wiki-masters.com/*"
+      ],
+      "js": [
+        "hook.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://www.wiki-masters.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "WikiMasters Assistant",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; img-src 'self' https://*.wikimedia.org https://*.wikipedia.org data:"
+  }
+}

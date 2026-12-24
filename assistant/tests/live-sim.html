@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Simulation ouverture en direct</title></head>
+<body>
+<h1>Ouvrir un paquet</h1>
+<div id="screen"></div>
+<pre id="out">…</pre>
+<script>
+// Simulation du site /pulls (aucune requête réelle) : scénario du 30/11/2026.
+// 1er Espace → réponse 403 « human_verification_required », puis 3 s plus tard le SITE ouvre le paquet tout seul
+// (« Carte 1 / 5 »). Les Espace suivants révèlent les cartes. 2e paquet normal. Puis 0 paquet.
+history.replaceState(null, "", "/pulls");
+const WAIT = 4000;   // l'attente du site (6 s depuis 0.26.3, 20 s avant) est raccourcie à 4 s (> 3 s, délai du site comme le 30/11)
+let packs = 2, card = 0, firstTry = true;
+const scr = document.getElementById("screen");
+function render() {
+  scr.innerText = card ? `Carte ${card} / 5\n${card < 5 ? "Encore " + (5 - card) + " cartes" : "Continuer"}` : `${packs} / 10\npaquets disponibles`;
+  document.querySelector("h1").textContent = card ? "" : "Ouvrir un paquet";
+}
+function post(status, json) { window.postMessage({ __wma: "pack", path: "/api/packs/open", status, json }, location.origin); }
+window.addEventListener("keydown", (e) => {
+  if (e.code !== "Space") return;
+  if (card) { card = card < 5 ? card + 1 : 0; render(); return; }
+  if (!packs) return;
+  if (firstTry) {
+    firstTry = false;
+    post(403, { code: "human_verification_required", human_verification_required: true });
+    setTimeout(() => { packs--; card = 1; render(); post(200, { cards: [1, 2, 3, 4, 5].map((i) => ({ id: "c" + i })), packs_remaining: packs }); }, 3000);
+    return;
+  }
+  packs--; card = 1; render(); post(200, { cards: [1, 2, 3, 4, 5].map((i) => ({ id: "d" + i })), packs_remaining: packs });
+});
+render();
+const log = [];
+const listeners = [];
+window.chrome = { runtime: { id: "sim",
+  sendMessage: (m) => { log.push(m.type + (m.opened ? " " + m.opened : "") + (m.reason ? " (" + m.reason + ")" : "")); return Promise.resolve(); },
+  onMessage: { addListener: (f) => listeners.push(f) } }, storage: { local: { get: async () => ({}), set: async () => {} }, onChanged: { addListener() {} } } };
+// Accélère les attentes : attente de vérification (6 s ; 20 s avant 0.26.3) → 4 s, 900-4500 ms → 50 ms
+const realTimeout = window.setTimeout;
+window.setTimeout = (f, ms, ...a) => realTimeout(f, ms >= 20000 || ms === 6000 ? WAIT : ms >= 12000 ? ms : ms >= 500 && ms !== 3000 ? 50 : ms, ...a);
+</script>
+<script>
+// Barre orpheline d'une ancienne version (0.7.0, en bas à gauche) : la nouvelle copie doit la retirer.
+document.addEventListener("DOMContentLoaded", () => {
+  const old = document.createElement("div"); old.style.cssText = "position:fixed;left:18px;bottom:18px";
+  old.innerHTML = "<button>WMA ◂</button>"; old.id = "legacy"; document.body.appendChild(old);
+});
+</script>
+<script src="../extension/content.js"></script>
+<script>
+const t0 = Date.now();
+for (const f of listeners) f({ type: "wma-live-open", max: 12 }, {}, (res) => {
+  document.getElementById("out").textContent = JSON.stringify({ res, log, secondes: (Date.now() - t0) / 1000 }, null, 1);
+  const bars = () => [...document.querySelectorAll("body > div")].filter((b) => /^WMA/.test((b.querySelector("button") || {}).textContent || "")).length;
+  realTimeout(() => {   // laisse passer au moins un tour de la barre (1 s) avant le rechargement simulé
+  const avant = bars(), legacy = !!document.getElementById("legacy");
+  delete chrome.runtime.id;   // l'extension est rechargée : cette copie devient orpheline
+  realTimeout(() => {
+    const barres = { avant, legacyRestante: legacy, apresOrpheline: bars() };
+    document.getElementById("out").textContent = JSON.stringify({ res, log, barres, secondes: (Date.now() - t0) / 1000 }, null, 1);
+    window.__done = res;
+  }, 1500);
+  }, 1500);
+});
+</script>
+</body></html>

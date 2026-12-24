@@ -1,0 +1,8 @@
+# Garde-fou : si le hub ne répond plus, toutes les sessions Chrome sont rallumées (voir sessions/sessions-garde).
+# Adapter le chemin si le projet n'est pas dans ~/wikimasters-hub.
+[Unit]
+Description=Garde-fou des sessions Chrome à la demande (hub muet → tout rallumer)
+
+[Service]
+Type=oneshot
+ExecStart=%h/wikimasters-hub/sessions/sessions-garde

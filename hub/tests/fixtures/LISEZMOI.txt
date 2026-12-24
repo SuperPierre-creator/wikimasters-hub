@@ -1,0 +1,5 @@
+idb-collection/ : vraie base IndexedDB « wma » écrite par Chrome 159 (sans affichage, profil temporaire, 23/12/2026) avec le
+code de l'extension 0.79.0 (lib/db.js + lib/colstore.js) : un prix, un tirage, et une collection écrite en trois fois
+(lignes changées seulement : carte modifiée avec un champ « undefined », carte insérée au milieu, carte retirée, carte
+ajoutée en fin ; identifiant « a1 » en double ; titres hors Latin-1). idb-collection.json = la même collection telle que
+l'extension l'envoie au hub (JSON). Aucune donnée réelle.

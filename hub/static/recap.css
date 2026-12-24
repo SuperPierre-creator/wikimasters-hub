@@ -1,0 +1,129 @@
+/* Mise en page reprise du tableau de bord de l'extension (dashboard.html), + éléments propres au récap. */
+/* Mise en page : menu latéral fixe (groupé par thème) + contenu ; repli en haut sur écran étroit */
+.layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+aside.side { font-size: 15px; position: sticky; top: 0; height: 100vh; overflow: auto; background: var(--bg2); border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; }
+.brand { display: flex; align-items: center; gap: 8px; padding: 0 6px 12px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.brand .logo { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, #34d399, #0ea5e9); display: grid; place-items: center; font-size: 16px; }
+.brand b { display: block; font-size: 14px; }
+nav { display: flex; flex-direction: column; gap: 2px; }
+.nav-h { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; margin: 12px 8px 4px; }
+nav button { background: transparent; color: var(--fg); border: 0; text-align: left; font-weight: 550; padding: 8px 10px; border-radius: 8px; display: flex; gap: 8px; align-items: center; }
+nav button:hover:not(.on) { background: var(--card); filter: none; }
+nav button.on { background: var(--accent-soft); color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.side-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px; }
+main { padding: 18px 26px 40px; min-width: 0; }
+.topbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.topbar h1 { flex: 1; font-size: 24px; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  aside.side { position: static; height: auto; }
+  nav { flex-direction: row; flex-wrap: wrap; }
+  .nav-h { display: none; }
+}
+section[hidden] { display: none; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; position: sticky; top: 0; background: var(--card); z-index: 1; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+td img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: #fff; display: block; }
+.tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.tag { font-size: 12px; padding: 1px 7px; border-radius: 999px; background: var(--card2); }
+.checks { display: flex; gap: 10px; flex-wrap: wrap; }
+.checks label { display: flex; gap: 5px; align-items: center; }
+.tablewrap { max-height: 64vh; overflow: auto; padding: 0; }
+.modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 10; }
+.modal { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; width: min(720px, 94vw); max-height: 86vh; overflow: auto; box-shadow: var(--shadow); }
+.bars { display: flex; gap: 14px; flex-wrap: wrap; }
+.bars div { min-width: 80px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.bars b { font-size: 20px; display: block; }
+progress { width: 240px; accent-color: var(--accent); }
+
+/* --- Récap --- */
+.picker { padding: 10px 14px; position: sticky; top: 0; z-index: 3; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); font-weight: 700; cursor: pointer; user-select: none; }
+.chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--fg); }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dot.ok { background: var(--accent); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); } .dot.night { background: var(--info); }
+.small-btn { padding: 5px 10px; font-size: 13.5px; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend i { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+.rbars { display: flex; flex-direction: column; gap: 6px; }
+.rbar { display: grid; grid-template-columns: 44px 1fr 150px; gap: 10px; align-items: center; }
+.rbar .track { background: var(--bg2); border-radius: 6px; height: 16px; overflow: hidden; }
+.rbar .fill { height: 100%; border-radius: 6px; }
+.rbar .n { text-align: right; font-variant-numeric: tabular-nums; }
+tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
+.pos { color: var(--accent); } .neg { color: var(--bad); }
+td.msg { white-space: normal; min-width: 260px; }
+#histChart svg text { font-family: inherit; }
+.kpi .delta { font-size: 13px; font-weight: 700; }
+@media (max-width: 600px) { main { padding: 12px; } .rbar { grid-template-columns: 36px 1fr 110px; } }
+#rankTable td.muted.small, #colStateTable td { white-space: nowrap; }
+#rankTable td a { color: var(--fg); }
+#confirmBox .row button { padding: 6px 14px; }
+
+/* 1.16.0 : onglet Alertes */
+.al-bar { gap: 14px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: var(--bg); color: var(--muted); padding: 6px 12px; font-weight: 700; }
+.seg button.on { background: var(--accent-soft); color: var(--fg); }
+.rulecols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.rulecols h3 { font-size: 13px; margin: 0 0 6px; color: var(--muted); }
+.rchip { display: inline-flex; align-items: center; gap: 5px; margin: 0 6px 6px 0; padding: 3px 4px 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); font-size: 13px; }
+.rchip .m { cursor: pointer; color: var(--muted); font-weight: 700; padding: 0 2px; }
+.rchip .n { background: var(--accent-soft); border-radius: 999px; padding: 0 6px; font-size: 11px; font-weight: 700; }
+.rchip .x { cursor: pointer; border: 0; background: none; color: var(--muted); padding: 0 5px; font-size: 13px; }
+.rchip .x:hover { color: #f87171; }
+#alertBanner .alert { display: flex; align-items: center; gap: 10px; animation: alflash 1s ease-in-out 4; font-size: 15px; }
+@keyframes alflash { 50% { filter: brightness(1.6); } }
+
+/* 1.39.0 : tout le hub utilisable depuis un téléphone (réseau local).
+   Menu en bandeau défilant, tableaux défilant dans leur carte (jamais la page entière), cibles tactiles plus grandes. */
+@media (max-width: 700px) {
+  body { font-size: 14px; }
+  aside.side { padding: 8px 8px 4px; gap: 2px; border-right: 0; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  aside.side .brand { display: none; }
+  .side-foot { display: none; }
+  nav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; gap: 4px; }
+  nav::-webkit-scrollbar { display: none; }
+  nav button { flex: 0 0 auto; padding: 8px 10px; font-size: 14px; white-space: nowrap; }
+  nav button.on { box-shadow: inset 0 -3px 0 var(--accent); }
+  main { padding: 10px 8px 30px; }
+  .topbar h1 { font-size: 19px; flex-basis: 100%; }
+  .card { padding: 10px; border-radius: 10px; overflow-x: auto; }
+  .tablewrap { max-height: none; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { font-size: 13px; }
+  th, td { padding: 6px 6px; }
+  td img { width: 32px; height: 32px; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  button, select, input:not([type="checkbox"]):not([type="radio"]) { min-height: 38px; }
+  input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; }
+  label.field { flex: 1 1 140px; }
+  label.field input, label.field select { width: 100%; box-sizing: border-box; }
+  .row { gap: 6px; }
+  .rulecols { grid-template-columns: 1fr; }
+  .chips { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; }
+  .chips > * { flex: 0 0 auto; }
+  #rankTable td.muted.small, #colStateTable td { white-space: normal; }
+  /* 1.64.0 (revue 23/12) : listes déroulantes jamais plus larges que l'écran (« + rattacher une règle… » : 740 px) ; colonnes de
+     « Ce qui se vend » : le tableau défile dans sa colonne au lieu d'élargir toute la carte. */
+  select { max-width: 100%; }
+  .rulecols > * { min-width: 0; }
+  /* 1.64.0 : le choix des comptes (collant) se place SOUS le menu collant (il passait dessous : « Comptes : » et le haut des
+     pastilles cachés) ; hauteur du menu posée par app.js (--navh). */
+  .picker { top: var(--navh, 0px); }
+}
+
+/* 1.56.2 : À surveiller — retrait d'une étiquette : étiquette cliquable, confirmation dans une fenêtre au milieu de l'écran */
+.tag-x { cursor: pointer; }
+.tag-x:hover, .tag-x:focus { background: #7f1d1d; color: #fff; outline: none; }
+.tag-x b { opacity: .8; }
+#wActionBox[data-popup] {   /* attribut : askAction réécrit className */ position: fixed; top: 18%; left: 50%; transform: translateX(-50%); z-index: 1000; width: min(640px, 92vw);
+  max-height: 70vh; overflow: auto; box-shadow: 0 12px 48px rgba(0, 0, 0, .55); }
+
+/* 1.62.0 : vente à prix fixe d'une L+ — fenêtre au milieu de l'écran */
+#fixedBox { position: fixed; top: 18%; left: 50%; transform: translateX(-50%); z-index: 1000; width: min(640px, 92vw);
+  max-height: 70vh; overflow: auto; box-shadow: 0 12px 48px rgba(0, 0, 0, .55); }
+#fixedBox[hidden] { display: none; }

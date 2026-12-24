@@ -1,0 +1,13 @@
+#!/bin/bash
+# Garde-fou des sessions « à la demande » : le hub éteint et rallume certaines sessions Chrome selon leurs tâches.
+# Si le hub ne répond plus (2 essais à 30 s d'écart), TOUTES les sessions sont rallumées par le lanceur (une session
+# déjà ouverte n'est pas touchée) : sans hub, aucune session ne doit rester éteinte.
+# Lancé toutes les 10 min par sessions-garde.timer. Variables : WMR_PORT (port du hub, 8090), WMA_LAUNCHER.
+PORT="${WMR_PORT:-8090}"
+LAUNCHER="${WMA_LAUNCHER:-$(dirname "$(readlink -f "$0")")/chrome-sessions}"
+for i in 1 2; do
+  curl -s -m 10 "http://127.0.0.1:$PORT/api/health" | grep -q '"ok":true' && exit 0
+  sleep 30
+done
+echo "Hub muet : toutes les sessions sont rallumées"
+exec "$LAUNCHER"

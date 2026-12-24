@@ -1,0 +1,9 @@
+[Unit]
+Description=Garde-fou des sessions Chrome à la demande (toutes les 10 min)
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target

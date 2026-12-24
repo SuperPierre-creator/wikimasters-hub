@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Aperçu de la popup (données simulées)</title></head>
+<body style="background:#333">
+<script type="module">
+// Aperçu hors extension : simule chrome.* puis charge la vraie popup (HTML + popup.js).
+import { DEFAULT_SETTINGS } from "../extension/lib/logic.js";
+const now = Date.now();
+const store = {
+  settings: { ...DEFAULT_SETTINGS, autoOpen: true, wishWatch: true },
+  state: { nextOpenAt: new Date(now + 42 * 60e3).toISOString(), nextOpenMode: "smart", packsRemaining: 3, packs24h: 87, nightPlan: { start: now + 3 * 3600e3, end: now + 9.1 * 3600e3, target: 117 },
+    lastRun: { at: new Date(now - 3600e3).toISOString(), trigger: "alarm", opened: 7, status: "ok", cards: ["Omsk [SR]", "761 [C]"], rarities: { SR: 1, C: 34 } } },
+  pullAgg: { total: { C: 300, PC: 60, R: 20, SR: 6, UR: 1 }, byDay: {} },
+  snipeSpend: [{ at: new Date(now).toISOString(), amount: 6 }],
+};
+window.chrome = {
+  storage: { local: { get: async (keys) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map((k) => [k, store[k]])) }, onChanged: { addListener() {} } },
+  runtime: { getManifest: () => ({ version: "aperçu" }), getURL: (p) => p, sendMessage: async () => ({ ok: true }) },
+};
+const html = await fetch("../extension/popup.html", { cache: "no-store" }).then((r) => r.text());
+const doc = new DOMParser().parseFromString(html, "text/html");
+doc.querySelectorAll("style").forEach((s) => document.head.append(s));
+const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "../extension/ui.css?t=" + Date.now(); document.head.append(css);
+doc.querySelectorAll("script").forEach((s) => s.remove());
+document.body.innerHTML = doc.body.innerHTML;
+await import("../extension/popup.js?t=" + Date.now());
+</script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Aperçu du tableau de bord (données simulées)</title></head>
+<body>
+<p>Chargement…</p>
+<script>
+// 0.77.0 (revue 23/12) : « ?memdb=1 » (tests.html) : base locale simulée en mémoire (tests/fake-db.js) à la place d'IndexedDB.
+if (/[?&]memdb=1\b/.test(location.search)) {
+  const m = document.createElement("script"); m.type = "importmap";
+  m.textContent = JSON.stringify({ imports: { "../extension/lib/db.js": "./fake-db.js" } });
+  document.currentScript.after(m);
+}
+</script>
+<script type="module">
+// Aperçu hors extension : simule l'API chrome.* avec des données fictives, puis charge le vrai tableau de bord.
+// 0.77.0 (revue 23/12) : « ?n=25000 » = grosse collection générée (ordre de grandeur d'une grosse collection) pour mesurer le rendu ; le faux
+// chrome.storage copie les valeurs lues (comme le vrai, qui les désérialise) et prévient les écouteurs onChanged
+// (window.__set simule une écriture du service worker).
+import { planSales, collectionRecord, DEFAULT_SETTINGS } from "../extension/lib/logic.js";
+window.__errors = [];   // erreurs JavaScript de la page (lues par tests.js)
+addEventListener("error", (e) => window.__errors.push(`${e.message} ${e.filename}:${e.lineno}`));
+addEventListener("unhandledrejection", (e) => window.__errors.push(`rejet : ${(e.reason && (e.reason.stack || e.reason.message)) || e.reason}`));
+
+const N = Math.max(0, Number(new URLSearchParams(location.search).get("n")) || 0);
+const now = Date.now();
+const T = (title, rarity, extra = {}) => ({ title, rarity, ...extra });
+const raw = [
+  T("Arsène Lupin", "L", { starred: true, tags: ["Fiction"] }), T("Alexandre le Grand", "L", { tags: ["Histoire"] }),
+  T("Le Martyre de saint Sébastien (Le Greco)", "C", { count: 2 }), T("All About Eve (groupe)", "C"),
+  T("James A. Garfield", "UR", { tags: ["Présidents"] }), T("Macaulay Culkin", "UR"), T("Radamel Falcao", "UR", { count: 3 }),
+  T("Taiwan Transportation Safety Board", "C"), T("Météorite de Příbram", "C", { count: 4 }), T("Liste des cantons du Bas-Rhin", "PC"),
+  T("Empire byzantin", "SR", { tags: ["Histoire"] }), T("Pizza", "R", { count: 2 }),
+  T("Jeanne d'Arc", "L", { shiny: true, tags: ["Légendaire"] }), T("Cléopâtre", "L", { shiny: true }),   // 0.75.0 : L+ (prix fixe)
+  // 0.77.0 (revue 23/12) : titre piégé (balises) : doit s'afficher tel quel, jamais interprété.
+  T('<img src=x onerror="window.__xss=1"><b>Balise</b>', "C"),
+];
+const items = raw.map((r, i) => collectionRecord({ id: "u" + i, card_id: "c" + i, count: r.count || 1, starred: !!r.starred, tags: r.tags || [], is_shiny: !!r.shiny,
+  card: { id: "c" + i, wikipedia_title: r.title, rarity: r.rarity, image_url: null, wikipedia_url: i === 14 ? "javascript:window.__xss=2" : "https://fr.wikipedia.org/wiki/" + encodeURIComponent(r.title) } }));
+const avgs = [2600, 1850, 34, 33, 22, 22, 22, 22, 4, null, 410, 60, 9800, 7200, 3];
+const prices = Object.fromEntries(items.map((c, i) => [`${c.cardId}|${c.rarity}`, { avg: avgs[i], count: avgs[i] ? 5 + i : 0, total: avgs[i] ? (i * 7) % 23 + 5 : 0, min: avgs[i] ? Math.round(avgs[i] * 0.6) : null, max: avgs[i] ? Math.round(avgs[i] * 1.5) : null, period: "semaine", spanWeeks: 8, fetchedAt: Date.now() - i * 3600e3 }]));
+const summaries = {};
+
+// Grosse collection générée (déterministe) : ~420 octets par entrée, comme une grosse collection réelle (~11 Mo).
+if (N) {
+  let seed = 42;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const uuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => { const r = Math.floor(rnd() * 16); return (c === "x" ? r : (r & 3) | 8).toString(16); });
+  const W1 = ["Château", "Rivière", "Église", "Liste des", "Bataille de", "Comté de", "Musée", "Île", "Gare de", "Pont", "Lac", "Mont", "Abbaye de", "Opéra", "Théorème de", "Canton de", "Prix", "Famille", "Saint", "Équipe de"];
+  const W2 = ["Valmont", "Příbram", "Cordouan", "Saint-Éloi", "Brandebourg", "Oreské", "Kyoto", "Garfield", "Lupin", "Bas-Rhin", "Sébastien", "Falcao", "Zagreb", "Vénus", "Dordogne", "Montréal", "Ganymède", "Tolède", "Mercure", "Andalousie"];
+  const TAGS = ["Histoire", "Géographie", "Sport", "Musique", "Cinéma", "Sciences", "Astronomie", "Religion", "Politique", "Animaux", "Non vendu", "Achetée", "Légendaire", "Garder", "Échange"];
+  const R_W = [["C", 0.6], ["PC", 0.15], ["R", 0.12], ["SR", 0.07], ["UR", 0.04], ["L", 0.02]];
+  const rar = () => { let x = rnd(); for (const [r, w] of R_W) { if ((x -= w) < 0) return r; } return "C"; };
+  const BASE = { C: 4, PC: 9, R: 30, SR: 120, UR: 450, L: 2600 };
+  for (let i = 0; i < N; i++) {
+    const r = rar(), title = `${pick(W1)} ${pick(W2)} ${i}`, cardId = uuid();
+    const img = `../extension/icons/icon48.png?thumb/${i % 10}/${i % 100}/330px-${encodeURIComponent(title)}.jpg`;   // image locale (aucune requête extérieure)
+    items.push({ id: uuid(), cardId, title, rarity: r, image: img, url: "https://fr.wikipedia.org/wiki/" + encodeURIComponent(title), category: `${pick(W1)} ${pick(W2)}`.slice(0, 30),
+      count: rnd() < 0.7 ? 1 : 1 + Math.floor(rnd() * 4), starred: rnd() < 0.03, shiny: r === "L" && rnd() < 0.1, tags: rnd() < 0.4 ? [pick(TAGS)] : [], obtainedAt: new Date(now - rnd() * 200 * 86400e3).toISOString() });
+    if (rnd() < 0.85) {
+      const avg = rnd() < 0.05 ? null : Math.max(1, Math.round(BASE[r] * (0.3 + rnd() * 2)));
+      prices[`${cardId}|${r}`] = { avg, count: avg ? Math.floor(rnd() * 12) : 0, total: avg ? Math.floor(rnd() * 300) : 0, spanWeeks: 20, min: avg ? Math.round(avg * 0.6) : null,
+        max: avg ? Math.round(avg * 1.6) : null, period: rnd() < 0.5 ? "semaine" : "mois", fetchedAt: now - rnd() * 6 * 86400e3 };
+    }
+    if (rnd() < 0.7) summaries[cardId] = `${title} est un lieu situé en ${pick(W2)}. `.repeat(5);
+  }
+}
+
+const pulls = items.slice(2, 10).map((c, i) => ({ at: new Date(now - i * 40 * 60e3).toISOString(), pack: "open", cardId: c.cardId, title: c.title, rarity: c.rarity, url: c.url, image: null }));
+if (N) for (let i = 0; i < 400; i++) { const c = items[20 + ((i * 37) % (items.length - 20))]; pulls.push({ at: new Date(now - i * 6 * 60e3).toISOString(), pack: "open", cardId: c.cardId, title: c.title, rarity: c.rarity, url: c.url, image: null }); }
+const store = {
+  settings: { ...DEFAULT_SETTINGS, excludedTags: ["Histoire"] },
+  collection: { items, loadedAt: now - 2 * 3600e3, complete: true },
+  tagOptions: ["Fiction", "Histoire", "Présidents"],
+  state: { job: null }, log: [{ at: new Date(now).toISOString(), level: "info", message: "Ouverture (alarm) : 2 paquet(s), statut ok" }],
+  salesLog: [{ at: new Date(now).toISOString(), title: "(30104) 2000 FA3", base_amount: 4, duration_minutes: 10, ok: true }],
+  auctions: { at: now - 60e3, count: 2, max: 5, items: [
+    { auctionId: "b1", userCardId: items[4].id, cardId: items[4].cardId, rarity: items[4].rarity, title: items[4].title, base: 25, currentBid: null, endAt: new Date(now + 50 * 60e3).toISOString() },
+    { auctionId: "b2", cardId: items[6].cardId, rarity: items[6].rarity, title: items[6].title, base: 30, currentBid: 33, endAt: new Date(now + 90 * 60e3).toISOString() }], finished: [] },
+  wishSales: { at: now - 120e3, count: 2, items: [
+    { auctionId: "a1", cardId: items[2].cardId, rarity: items[2].rarity, title: items[2].title, base: 20, currentBid: null, endAt: new Date(now + 40 * 60e3).toISOString() },
+    { auctionId: "a2", cardId: null, rarity: "UR", title: "Ève Angeli", base: 40, currentBid: 55, endAt: new Date(now + 3 * 3600e3).toISOString() } ] },
+  wishlistCards: { at: now - 600e3, items: [{ cardId: items[2].cardId, rarity: items[2].rarity, title: items[2].title },
+    { cardId: "w1", rarity: "UR", title: "Ève Angeli" }, { cardId: "w2", rarity: "C", title: "Phare de Cordouan" }] },
+  salesHistory: [
+    { auctionId: "h1", title: items[2].title, cardId: items[2].cardId, rarity: items[2].rarity, status: "settled_sold", base: 30, finalPrice: 41, endedAt: new Date(now - 2 * 3600e3).toISOString() },
+    { auctionId: "h2", title: items[4].title, cardId: items[4].cardId, rarity: items[4].rarity, status: "settled_unsold", base: 20, finalPrice: null, endedAt: new Date(now - 3 * 3600e3).toISOString() },
+    { auctionId: "h3", title: items[11].title, cardId: items[11].cardId, rarity: items[11].rarity, status: "settled_sold", base: 48, finalPrice: 48, endedAt: new Date(now - 26 * 3600e3).toISOString() }],
+  wishBuyAlways: [{ k: "w2|C", title: "Phare de Cordouan", rarity: "C" }],
+  fixedSales: [{ key: "f1", cardId: items[12].cardId, rarity: "L", shiny: true, title: items[12].title, price: 9500, duration: 720, tours: null, round: 3, state: "on", why: "", at: now - 3600e3 },
+    { key: "f0", cardId: "c-old", rarity: "L", shiny: true, title: "Napoléon", price: 12000, duration: 360, tours: 2, round: 2, state: "sold", soldPrice: 12000, why: "vendue 12000 W", at: now - 86400e3 }],
+  snipes: [{ id: "s0", title: "Phare de Cordouan", rarity: "C", max: 8, leadMs: 20000, mode: "loop", target: 0, wins: 3, direct: true, status: "active", auctionId: null,
+    createdAt: new Date(now - 3600e3).toISOString(), lastBid: null }, { id: "s1", title: "Ève Angeli", rarity: "UR", max: 44, maxPct: 80, leadMs: 20000, mode: "single", source: "wish", status: "active", auctionId: "0dacb2f6-0000-41f1-9fd3-beffdc08f362",
+    endAt: new Date(now + 3 * 3600e3).toISOString(), createdAt: new Date(now - 60e3).toISOString(), lastBid: null }],
+  dailyStats: Object.fromEntries([5, 4, 3, 2, 1, 0].map((k, i) => [new Date(now - k * 86400e3).toISOString().slice(0, 10),
+    { at: now, value: 4200 + i * 180, balance: 150 + i * 40, cards: 120 + i * 5, pulls: 100 + i * 25, sold: i * 6, achievements: i > 3 ? 185 : 0 }])),
+  pullAgg: { total: { C: 300, PC: 60, R: 20, SR: 6, UR: 1 }, byDay: {}, count: 387 },
+};
+if (N) {
+  store.tagOptions = [...new Set(items.flatMap((c) => c.tags))].sort();
+  store.log = Array.from({ length: 300 }, (_, i) => ({ at: new Date(now - i * 60e3).toISOString(), level: i % 17 ? "info" : "warn", message: `Ligne de journal simulée n° ${i} : prix chargés, enchères relues, rien d'anormal.` }));
+}
+const listeners = new Set();
+const clone = (v) => (v === undefined ? undefined : structuredClone(v));
+// 0.79.0 : la collection est dans la table « collection » de la base locale (comme dans l'extension), plus
+// dans chrome.storage.local ; __store.collection garde la dernière valeur pour les tests. __set({ collection }) simule une
+// écriture du service worker : toutes les lignes réécrites dans la table, puis « colRev » signalé.
+const { db } = await import("../extension/lib/db.js");   // même module que le tableau de bord (base simulée avec ?memdb=1)
+const { planColFull } = await import("../extension/lib/colstore.js");
+window.__db = db;   // tests.js : contenu de la table après un import
+/** Écriture simulée du service worker : stockage mis à jour puis écouteurs prévenus (anciennes et nouvelles valeurs copiées). */
+function write(obj) {
+  if ("collection" in obj) {
+    const { collection, ...rest } = obj;
+    store.collection = collection;
+    db.colApply(planColFull(collection)).then(() => write({ colRev: Date.now() }));
+    if (!Object.keys(rest).length) return;
+    obj = rest;
+  }
+  const changes = {};
+  for (const [k, v] of Object.entries(obj)) { changes[k] = { oldValue: clone(store[k]), newValue: clone(v) }; if (v === undefined) delete store[k]; else store[k] = v; }
+  setTimeout(() => { for (const l of [...listeners]) l(changes, "local"); }, 0);
+}
+window.__store = store;
+window.__set = write;
+window.__sent = [];
+window.chrome = {
+  storage: {
+    local: {
+      get: async (keys) => {
+        const ks = keys == null ? Object.keys(store) : typeof keys === "string" ? [keys] : Array.isArray(keys) ? keys : Object.keys(keys);
+        const out = {};
+        for (const k of ks) if (store[k] !== undefined && k !== "collection") out[k] = clone(store[k]);
+        if (keys && typeof keys === "object" && !Array.isArray(keys)) for (const [k, d] of Object.entries(keys)) if (!(k in out)) out[k] = d;
+        return out;
+      },
+      set: async (o) => write(o),
+      remove: async (ks) => write(Object.fromEntries((Array.isArray(ks) ? ks : [ks]).map((k) => [k, undefined]))),
+      clear: async () => write(Object.fromEntries(Object.keys(store).filter((k) => k !== "collection").map((k) => [k, undefined]))),
+    },
+    onChanged: { addListener: (f) => listeners.add(f), removeListener: (f) => listeners.delete(f), hasListener: (f) => listeners.has(f) },
+  },
+  runtime: {
+    getManifest: () => ({ version: "0.1.0 (aperçu)" }), getURL: (p) => p, reload() {},
+    sendMessage: async (msg) => {
+      window.__sent.push(msg);
+      if (msg.cmd === "saveSettings") { write({ settings: { ...store.settings, ...msg.settings } }); return { ok: true }; }
+      if (msg.cmd === "sellPreview") return { active: 1, plan: planSales(msg.rows, store.settings, 1) };
+      if (msg.cmd === "sellConfirm") return msg.items.map((x) => ({ title: x.row.title, ...x.body, ok: true, status: 201 }));
+      if (msg.cmd === "discardConfirm") return { done: msg.items.reduce((s, x) => s + x.wanted, 0), total: msg.items.reduce((s, x) => s + x.wanted, 0), passes: 1, failed: [] };
+      return { ok: true };
+    },
+  },
+};
+// Données volumineuses dans la base IndexedDB de l'aperçu (comme dans l'extension)
+await db.clear("prices"); await db.clearPulls(); await db.clear("summaries");
+await db.colApply(planColFull(store.collection));
+await db.putMany("prices", Object.entries(prices));
+await db.putMany("summaries", Object.entries(summaries));
+await db.addPulls(pulls);
+const html = await fetch("../extension/dashboard.html", { cache: "no-store" }).then((r) => r.text());
+const doc = new DOMParser().parseFromString(html, "text/html");
+doc.querySelectorAll("style").forEach((s) => document.head.append(s));
+const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "../extension/ui.css?t=" + Date.now(); document.head.append(css);
+doc.querySelectorAll("script").forEach((s) => s.remove());
+document.body.innerHTML = doc.body.innerHTML;
+document.body.insertAdjacentHTML("afterbegin", `<div class="alert warn">Aperçu avec données simulées${N ? ` (${items.length} cartes)` : ""} : aucune requête vers WikiMasters.</div>`);
+// Mesure : fin du premier rendu complet = première écriture dans la liste des ventes à prix fixe (dernier bloc dessiné).
+window.__t0 = performance.now();
+new MutationObserver((_m, o) => { window.__firstRender = performance.now() - window.__t0; o.disconnect(); }).observe(document.getElementById("fixedList"), { childList: true });
+await import("../extension/dashboard.js?t=" + Date.now());
+window.__imported = performance.now() - window.__t0;
+</script>
+</body>
+</html>

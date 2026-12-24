@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HubMasters</title>
+<link rel="stylesheet" href="ui.css">
+<link rel="stylesheet" href="recap.css">
+</head>
+<body>
+<div class="layout">
+<aside class="side">
+  <div class="brand"><div class="logo">🃏</div><div><b>HubMasters</b><span class="small muted">Récap des sessions <span id="version"></span></span></div></div>
+  <nav>
+    <div class="nav-h">Comptes</div>
+    <button data-tab="overview" class="on">📊 Vue d'ensemble</button>
+    <button data-tab="history">📈 Évolution</button>
+    <button data-tab="journal">📜 Journal</button>
+    <div class="nav-h">Cartes</div>
+    <button data-tab="ranking">🗂 Collections</button>
+    <button data-tab="watch">⭐ À surveiller</button>
+    <button data-tab="tags">🏷 Étiquettes</button>
+    <button data-tab="kept">📚 Cartes gardées</button>
+    <div class="nav-h">Marché</div>
+    <button data-tab="alerts" id="navAlerts">🔔 Alertes</button>
+    <button data-tab="sales">💸 Ventes</button>
+    <div class="nav-h">Historique</div>
+    <button data-tab="pulls">🎲 Tirages</button>
+    <button data-tab="discard">🗑 Défausses</button>
+    <div class="nav-h">Hub</div>
+    <button data-tab="admin">⚙ Administration</button>
+  </nav>
+  <div class="side-foot small muted">Données lues sur le disque de ce PC. Les actions (collections, prix, étiquettes, défausse, alertes) passent par l'extension de chaque Chrome : le hub n'envoie jamais de requête au site.</div>
+</aside>
+<main>
+  <div class="topbar">
+    <div style="flex:1"><h1 id="title">📊 Vue d'ensemble</h1><div class="small muted" id="tabDesc"></div></div>
+    <span class="small muted" id="readInfo">Lecture…</span>
+    <button class="ghost" id="updateAll" title="Recharger l'extension dans tous les navigateurs d'un coup (sans redémarrer Chrome)">⬆ Mettre à jour les extensions</button>
+    <button class="ghost" id="refresh" title="Relire le disque maintenant">⟳ Actualiser</button>
+  </div>
+  <div id="topBox" class="alert info" hidden></div>
+  <div id="reminders"></div>
+  <div id="alertBanner"></div>
+
+  <div class="card subtle picker" id="picker">
+    <div class="row">
+      <b class="small">Comptes :</b>
+      <div id="chips" class="chips"></div>
+      <span class="grow"></span>
+      <button class="ghost small-btn" id="selAll">Tous</button>
+      <button class="ghost small-btn" id="selNone">Aucun</button>
+    </div>
+  </div>
+  <div id="alerts"></div>
+
+  <section id="tab-overview">
+    <div class="kpis" id="kpis"></div>
+    <div class="card">
+      <div class="card-head"><h2>Sessions</h2><p class="hint">Cliquez un titre de colonne pour trier. « Aujourd'hui » = écart avec le dernier relevé d'hier (un relevé au plus toutes les 3 h par session).</p></div>
+      <div class="tablewrap"><table id="sessTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+    </div>
+  </section>
+
+  <section id="tab-history" hidden>
+    <div class="card">
+      <div class="card-head"><h2>Évolution</h2>
+        <label class="field">Mesure <select id="histMetric"></select></label>
+        <label class="field">Affichage <select id="histMode"><option value="sum">Total des comptes choisis</option><option value="each">Une courbe par compte</option></select></label>
+        <label class="field">Période <select id="histDays"><option value="14">14 jours</option><option value="30" selected>30 jours</option><option value="90">90 jours</option></select></label>
+      </div>
+      <div id="histChart"></div>
+      <div id="histLegend" class="legend"></div>
+    </div>
+    <div class="card"><div class="card-head"><h2>Par jour</h2></div><div class="tablewrap"><table id="histTable"><thead></thead><tbody></tbody></table></div></div>
+  </section>
+
+  <section id="tab-ranking" hidden>
+    <div class="card">
+      <div class="card-head"><h2>🗂 Collections</h2>
+        <p class="hint">Les boutons agissent sur les comptes choisis en haut, et seulement quand vous cliquez. C'est l'extension de chaque Chrome qui fait les requêtes : 20 par minute au plus pour ces lectures (25 en tout par compte). Une demande de prix de plus de 100 cartes est répartie entre plusieurs comptes (pool partagé, réglé dans ⚙ Administration). Au plus : <span id="maxPar">…</span>. Une carte n'est demandée au site que par UN compte : son prix est ensuite partagé aux autres, et un prix de moins de 7 jours n'est pas redemandé. L'extension 0.30.0 ou plus est nécessaire (0.29 : collection et prix seulement).</p>
+      </div>
+      <div class="row">
+        <button class="ghost" id="loadCollection">Charger / actualiser la collection</button>
+        <button class="ghost" id="loadThenPrices" title="Recharge la collection, puis complète les prix des raretés cochées sur la collection à jour, compte par compte, automatiquement">Collection puis prix (raretés cochées)</button>
+        <button class="ghost" id="fillPrices" title="Une requête par carte au plus, tous comptes confondus ; les prix encore valables ne sont pas redemandés">Compléter les prix (raretés cochées)</button>
+        <button class="ghost" id="reloadExt" title="Chaque extension se recharge d'elle-même (≤ 1 min, sans redémarrer Chrome), après avoir fini ce qu'elle fait">🔄 Recharger l'extension</button>
+        <span class="grow"></span>
+        <span class="small muted" id="cardsInfo"></span>
+      </div>
+      <div id="confirmBox" class="alert info" hidden style="margin-top:10px"></div>
+      <div class="tablewrap" style="margin-top:10px"><table id="colStateTable"><thead></thead><tbody></tbody></table></div>
+      <details class="small" style="margin-top:8px"><summary class="muted">Dernières demandes</summary><div class="tablewrap"><table id="jobsTable"><thead></thead><tbody></tbody></table></div></details>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>🔎 Filtres</h2></div>
+      <div class="row" style="align-items:flex-end">
+        <div class="field"><span class="muted small">Raretés</span><div class="checks" id="rarityFilter"></div></div>
+        <label class="field">Favoris
+          <select id="favFilter"><option value="all">Tous</option><option value="exclude">Exclure les favoris</option><option value="only">Favoris uniquement</option></select>
+        </label>
+        <label class="field">Doublons seulement, garder<input type="number" id="keep" min="0" value="1"></label>
+        <label class="row small"><input type="checkbox" id="dupOnly"> doublons</label>
+        <label class="row small"><input type="checkbox" id="pricedOnly" checked> avec prix seulement</label>
+        <label class="row small" title="Prix moyen plus de 3 fois au-dessus des 1 % les plus chères de sa rareté avec au plus 3 ventes au total, ou plus de 10 fois avec au plus 2 ventes récentes (ex. une C vendue une fois 173 832 W) : valeur probablement gonflée">Prix suspects <select id="suspectFilter"><option value="show">afficher (⚠)</option><option value="hide">masquer</option><option value="only">seulement</option></select></label>
+        <label class="row small"><input type="checkbox" id="untaggedOnly" checked> cartes sans étiquette</label>
+        <label class="field" title="Comme la défausse de l'extension : seulement les cartes dont le prix moyen connu est inférieur à cette valeur (0 = pas de filtre). Les cartes sans prix relevé (nc) sont écartées.">Valeur &lt; (W, 0 = toutes)<input type="number" id="maxValue" min="0" value="0" style="width:7em"></label>
+        <label class="row small" title="Avec « Valeur < » : garder aussi les cartes jamais vendues (prix relevé, aucune vente)"><input type="checkbox" id="noSaleToo" checked> + cartes sans vente (-)</label>
+        <label class="field">Trier par
+          <select id="sortBy"><option value="avg">Prix moyen</option><option value="sales">Ventes récentes</option><option value="salesTotal">Ventes au total</option><option value="score">Score de vente</option></select>
+        </label>
+        <label class="field grow">Recherche<input type="search" id="query" placeholder="Titre de la carte" autocomplete="off"></label>
+      </div>
+      <div style="margin-top:10px">
+        <label class="field" style="max-width:24em">Voir seulement les cartes de l'étiquette
+          <select id="onlyTag"><option value="">(toutes les cartes)</option></select></label>
+        <span class="muted small">Étiquettes exclues (cochées au départ : celles exclues dans l'extension de chaque compte ; ignorées quand une étiquette est choisie ci-dessus) :</span>
+        <div class="checks small" id="tagFilter"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>🛠 Actions sur les cartes</h2>
+        <p class="hint">Sur les cartes cochées dans le tableau (ou toutes celles du filtre), compte par compte. Rien ne part avant « Confirmer » : le serveur revérifie d'abord chaque carte (favoris, étiquettes exclues, cartes en vente et exemplaires périmés jamais défaussés), puis l'extension de chaque Chrome revérifie encore avant d'agir. La défausse est <b>définitive</b> ; elle et le retrait d'une étiquette demandent le mot de passe du récap. Pour retirer une étiquette exclue, décochez-la d'abord dans les filtres pour voir ces cartes.</p>
+      </div>
+      <div class="row" style="align-items:flex-end">
+        <div class="field"><span class="muted small">Cartes visées</span>
+          <div class="checks small"><label><input type="radio" name="scope" value="picked" checked> cochées (<b id="pickedCount">0</b>)</label>
+          <label><input type="radio" name="scope" value="filter"> toutes celles du filtre (<b id="filterCount">0</b>)</label>
+          <button class="ghost small-btn" id="unpick">Tout décocher</button></div></div>
+        <label class="field">Exemplaires à garder par carte<input type="number" id="discKeep" min="0" value="1"></label>
+        <button class="ghost" id="discardGo">🗑 Défausser…</button>
+        <span class="grow"></span>
+        <label class="field">Étiquette<input id="tagName" list="tagList" maxlength="40" autocomplete="off" placeholder="nom de l'étiquette"><datalist id="tagList"></datalist></label>
+        <button class="ghost" id="tagAdd">🏷 Ajouter l'étiquette…</button>
+        <button class="ghost" id="tagRemove">Retirer l'étiquette…</button>
+      </div>
+      <div id="actionBox" class="alert info" hidden style="margin-top:10px"></div>
+    </div>
+    <div class="card tablewrap">
+      <table id="rankTable"><thead></thead><tbody></tbody></table>
+    </div>
+    <p class="small muted" id="rankInfo"></p>
+  </section>
+
+  <section id="tab-kept" hidden>
+    <div class="card">
+      <div class="row al-bar">
+        <label class="switch"><input type="checkbox" id="kpEnabled"><span><b>Ne pas étiqueter un titre déjà gardé</b> (sauf L / L+) : la nouvelle carte reste vendable</span></label>
+        <span class="small muted grow" id="kpInfo"></span>
+      </div>
+      <div class="row small" style="margin:4px 0">Comptes de référence (toutes leurs étiquettes comptent, Achetée comprise, sauf Légendaire et Non vendu) : <span id="kpRefs" class="chips"></span></div>
+      <p class="hint">Titre déjà gardé = une carte qui porte une étiquette de <b>règle automatique</b> sur un de vos comptes (<b>toute étiquette</b> sur un compte de référence), ou une carte <b>étiquetée chez un contact</b> (étiquettes ignorées ci-dessous exceptées). Même titre, toute rareté ; une L ou L+ qui arrive est toujours étiquetée. Les étiquettes Légendaire, Non vendu et Achetée continuent d'être posées.</p>
+    </div>
+    <div class="card">
+      <div class="row al-bar">
+        <label class="switch"><input type="checkbox" id="kpWishOn"><span><b>🌟 Liste de souhaits de référence</b></span></label>
+        <label class="small">compte <select id="kpWishSrc"></select></label>
+        <span class="small muted grow" id="kpWishInfo"></span>
+      </div>
+      <p class="hint">Une carte de cette liste de souhaits, possédée ou obtenue par un de vos comptes, reçoit l'<b>étiquette de collection automatique de ce compte</b> (celle de ses règles) avec le mot-clé <b>« souhait »</b> : elle est gardée (pas vendue) — prioritaire sur « titre déjà gardé ». Liste relue par le compte toutes les 6 h. Les cartes tirées sont étiquetées à l'ouverture ; pour celles déjà possédées, bouton ci-dessous.</p>
+      <div id="kpWishPlan" class="small"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>👥 Contacts lus</h2></div>
+      <p class="hint">Collection d'un joueur lue par l'extension d'un de vos comptes qui l'a en contact (sans prix, 10 pages par minute au plus) : en entier la 1re fois, puis toutes les heures seulement les cartes arrivées depuis — arrêt dès qu'une carte déjà connue apparaît (environ 6 requêtes). Tout est gardé dans le hub. « Relire en entier » pour voir aussi les anciennes cartes étiquetées depuis, ou parties. ✓ = ce compte a le joueur en contact (liste des contacts relue chaque jour).</p>
+      <div class="tablewrap"><table id="kpContacts"><thead><tr><th>Joueur</th><th>Lu par</th><th>Dernière lecture</th><th>Cartes étiquetées</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div class="row" style="margin-top:8px;align-items:flex-end">
+        <label class="field">Pseudo du joueur<input id="kpNewUser" maxlength="40" placeholder="ex. Lune42" autocomplete="off"></label>
+        <button class="ghost" id="kpAdd">Ajouter</button>
+        <span class="grow"></span>
+        <label class="field">Étiquettes ignorées (séparées par des virgules)<input id="kpIgnore" style="min-width:22em"></label>
+        <span class="small muted" id="kpSaved"></span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>📚 Cartes gardées</h2>
+        <input id="kpFilter" placeholder="Chercher (titre, étiquette)…" autocomplete="off" style="max-width:16em">
+        <select id="kpRar"><option value="">Toutes raretés</option><option>L</option><option>UR</option><option>SR</option><option>R</option><option>PC</option><option>C</option></select>
+        <span class="small muted grow" id="kpCount"></span>
+      </div>
+      <div class="chips" id="kpSources" style="margin-bottom:8px"></div>
+      <div class="tablewrap"><table id="kpTable"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="tab-alerts" hidden>
+    <div class="card">
+      <div class="row al-bar">
+        <label class="switch"><input type="checkbox" id="alEnabled"><span><b>Surveillance</b></span></label>
+        <label class="small">lue par le compte <select id="alAccount"></select></label>
+        <span class="small muted grow" id="alStatus"></span>
+        <label class="switch"><input type="checkbox" id="alSound"><span>🔊 Son</span></label>
+        <label class="switch"><input type="checkbox" id="alVisual"><span>💡 Bandeau</span></label>
+        <button class="ghost small-btn" id="alTest" title="Faire sonner et afficher le bandeau une fois">Tester</button>
+      </div>
+      <div class="row al-bar" style="margin-top:2px">
+        <label class="switch"><input type="checkbox" id="alEndOn"><span><b>⏰ 1 min avant la fin</b> d'une vente trouvée (son différent)</span></label>
+        <span class="small muted grow">Coupez-le pour une vente précise avec 🔔/🔕 sur sa ligne.</span>
+        <button class="ghost small-btn" id="alEndTest" title="Faire sonner le rappel de fin une fois">Tester</button>
+      </div>
+      <p class="small muted" style="margin:2px 0 0">Chaque alarme sonne pendant 1 minute : « OK » sur le bandeau, ou un clic n'importe où dans la page, l'arrête.</p>
+      <p class="small muted" id="alSoundHint" hidden>Le navigateur ne joue un son qu'après un premier clic dans la page : cliquez n'importe où une fois.</p>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>➕ Ajouter des cartes</h2></div>
+      <div class="row" style="align-items:flex-end">
+        <label class="field grow">Titre de la carte (plusieurs : une par ligne, ou séparées par « ; »)
+          <textarea id="alNew" rows="2" placeholder="ex. Mercure (planète)" style="width:100%;resize:vertical"></textarea></label>
+        <div class="field"><span class="small muted">Version</span>
+          <div class="seg" id="alMode"><button data-mode="plus" class="on">L+</button><button data-mode="leg">L</button><button data-mode="both">L et L+</button></div></div>
+        <label class="row small" title="Coché : seulement la carte qui porte exactement ce titre. Décoché : toute carte dont le titre contient ce texte (« Venise » prend aussi « Carnaval de Venise »)."><input type="checkbox" id="alExact" checked> titre exact</label>
+        <button id="alAdd">Ajouter</button>
+      </div>
+      <p class="hint">Majuscules et accents ignorés. Ligne vide non acceptée : pour toutes les légendaires, écrivez « * ». Chaque changement est enregistré tout de suite ; le compte qui surveille le reçoit dans la minute.</p>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>📋 Cartes suivies <span class="muted small" id="alCount"></span></h2>
+        <input id="alFilter" placeholder="Chercher…" autocomplete="off" style="max-width:14em">
+        <span class="small muted" id="alSaved"></span>
+      </div>
+      <p class="hint">Cliquez « ≈ » / « = » pour passer d'« contient » à « titre exact » ; le nombre indique les ventes trouvées pour cette carte ; ✕ retire la carte. <b>Exclues</b> : cartes jamais signalées même si une règle les vise (ex. « Gaspard » sans « Gaspard Monge ») — bouton 🚫 d'une vente trouvée.</p>
+      <div class="rulecols" id="alRules"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>🤖 Achat automatique</h2><span class="small muted" id="abSaved"></span>
+        <p class="hint">Dès que la carte est mise en vente, le hub enchérit seul pour vous (avec un compte « acheteur », 11 s avant la fin), jusqu'au maximum. Seulement le <b>titre exact</b> (une carte suivie en « contient » reste une simple alerte). Jamais une carte déjà possédée par un acheteur ni déjà achetée ; une seule enchère à la fois par carte. Une issue incertaine bloque la carte jusqu'à vérification. Mot de passe du hub demandé une fois (retenu tant que la page reste ouverte).</p></div>
+      <div class="row" style="align-items:flex-end;margin-bottom:8px">
+        <label class="field grow">Carte (titre exact, comme sur le site)<input id="abTitle" list="abTitles" maxlength="120" autocomplete="off" placeholder="ex. Mercure (planète)"><datalist id="abTitles"></datalist></label>
+        <label class="field">Version<select id="abMode"><option value="plus">L+</option><option value="leg">L</option><option value="both">L et L+</option></select></label>
+        <label class="field">Maximum (W)<input id="abMax" type="number" min="1" step="1" style="width:8em"></label>
+        <label class="field">Mot de passe<input type="password" id="abPin" autocomplete="current-password" placeholder="mot de passe du hub" style="width:11em"></label>
+        <button id="abGo">🤖 Activer l'achat auto</button>
+      </div>
+      <div class="tablewrap"><table id="abRules"><thead></thead><tbody></tbody></table></div>
+      <h3 style="margin-top:12px">Suivi des achats</h3>
+      <div class="tablewrap"><table id="abItems"><thead></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>🛒 Ventes trouvées</h2>
+        <select id="alPeriod" title="Historique des ventes trouvées"><option value="live">En cours</option><option value="24h">Dernières 24 h</option><option value="3j">3 derniers jours</option><option value="7j">7 derniers jours</option><option value="all">Tout</option></select>
+        <span class="small muted grow" id="alHitsInfo"></span>
+        <button class="ghost small-btn" id="alClear">Vider la liste</button>
+      </div>
+      <div id="alSnipeBox" class="alert info" hidden style="margin:8px 0"></div>
+      <div class="tablewrap"><table id="alHits"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="tab-watch" hidden>
+    <div class="card">
+      <div class="card-head"><h2>🛠 Étiquettes des cartes cochées</h2>
+        <p class="hint"><b>Retirer une étiquette d'une carte</b> : cliquer l'étiquette dans sa ligne, puis « Confirmer » dans la fenêtre qui s'ouvre. <b>Plusieurs cartes</b> : cochez-les, puis un bouton « − étiquette » ci-dessous. Le mot de passe du hub est demandé une fois (retenu tant que la page reste ouverte). L'extension du compte agit dans la minute ; l'étiquette reste barrée jusque-là.</p>
+      </div>
+      <div class="row" style="align-items:flex-end">
+        <span class="small">Cochées : <b id="wPickedCount">0</b></span>
+        <button class="ghost small-btn" id="wUnpick">Tout décocher</button>
+        <span id="wQuick" class="row" style="gap:6px;flex-wrap:wrap"></span>
+        <span class="grow"></span>
+        <label class="field">Étiquette<input id="wTagName" list="wTagList" maxlength="40" autocomplete="off" placeholder="nom de l'étiquette"><datalist id="wTagList"></datalist></label>
+        <button class="ghost" id="wTagRemove">Retirer l'étiquette…</button>
+        <button class="ghost" id="wTagAdd">🏷 Ajouter l'étiquette…</button>
+      </div>
+      <div id="wActionBox" class="alert info" hidden style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>🌟 Légendaires obtenues</h2>
+        <label class="small">ces <input id="wDays" type="number" min="1" max="60" value="3" style="width:4em"> derniers jours</label>
+        <span class="small muted" id="wLegInfo"></span>
+      </div>
+      <p class="hint">Cartes L des comptes choisis, d'après la date d'obtention de la collection (tirage, échange ou enchère). L+ = version brillante. Collection à jour = « Charger / actualiser la collection ». Une L ou une L+ n'est jamais défaussée ; une L+ n'est jamais vendue par la vente en boucle : « 🔁 Prix fixe… » la met en vente à votre prix, remise en vente au même prix.</p>
+      <div class="tablewrap"><table id="wLegTable"><thead></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>🔁 Ventes à prix fixe (L+)</h2><span class="small muted" id="wFixedInfo"></span></div>
+      <p class="hint">Faites par l'extension de chaque compte (0.75.0 ou plus) : même prix et même durée à chaque retour invendu, N fois au plus ou en boucle ; rien pendant la pause de nuit. Arrêt : vendue, « Arrêter » (la vente en cours continue), vente annulée sur le site, carte devenue favorite ou avec une étiquette exclue. Bouton « 🔁 Prix fixe… » sur une L+ (ici ou dans Collections).</p>
+      <div class="tablewrap"><table id="wFixedTable"><thead></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>💎 Cartes de valeur faciles à vendre</h2>
+        <label class="small">prix moyen ≥ <input id="wMinW" type="number" min="0" value="1000" style="width:6em"> W</label>
+        <label class="small">score vente ≥ <input id="wMinScore" type="number" min="0" max="100" value="90" style="width:4em"></label>
+        <label class="row small"><input type="checkbox" id="wSuspect"> inclure les prix suspects</label>
+        <label class="row small"><input type="checkbox" id="wNoTagged"> masquer les cartes étiquetées</label>
+        <label class="row small"><input type="checkbox" id="wNoLeg"> masquer les légendaires</label>
+        <span class="small muted" id="wValInfo"></span>
+      </div>
+      <p class="hint">Toutes raretés, étiquetées ou non (cochez-les pour retirer une étiquette, ex. pour les rendre vendables). Score vente à la mise de départ de chaque compte (comme dans Collections). Prix suspects (⚠) exclus par défaut.</p>
+      <div class="tablewrap"><table id="wValTable"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="tab-pulls" hidden>
+    <div class="card"><div class="card-head"><h2>Tirages par rareté</h2><span class="small muted" id="pullsInfo"></span></div><div id="pullBars" class="rbars"></div></div>
+    <div class="card"><div class="card-head"><h2>Par compte</h2></div><div class="tablewrap"><table id="pullsTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div></div>
+    <div class="card"><div class="card-head"><h2>Par jour (comptes choisis)</h2></div><div class="tablewrap"><table id="pullsDayTable"><thead></thead><tbody></tbody></table></div></div>
+    <div class="card"><div class="card-head"><h2>Collection par rareté (exemplaires)</h2></div><div class="tablewrap"><table id="colTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div></div>
+  </section>
+
+  <section id="tab-sales" hidden>
+    <div class="kpis" id="salesKpis"></div>
+    <div class="card"><div class="card-head"><h2>Par compte</h2></div><div class="tablewrap"><table id="salesTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div></div>
+    <div class="card">
+      <div class="card-head"><h2>📐 Par tranche de score vente</h2>
+        <select id="scPeriod" title="Enchères terminées pendant cette période"><option value="1">24 h</option><option value="7" selected>7 jours</option><option value="30">30 jours</option><option value="0">Tout</option></select>
+        <select id="scRarity"><option value="">Toutes raretés</option><option>C</option><option>PC</option><option>R</option><option>SR</option><option>UR</option><option>L</option></select>
+        <select id="scDur"><option value="">Toutes durées</option><option value="10">10 min</option><option value="30">30 min</option><option value="60">1 h</option><option value="180">3 h</option><option value="360">6 h</option><option value="720">12 h</option></select>
+        <label class="small" title="Nombre d'enchères successives de la carte (remises en vente comprises)">Après <input id="scN" type="number" min="1" max="50" value="4" style="width:4em"> enchère(s)</label>
+        <label class="small" title="Chance de vente visée">Objectif <input id="scGoal" type="number" min="1" max="99" value="80" style="width:4em"> %</label>
+        <span class="small muted" id="scInfo"></span>
+      </div>
+      <p class="hint">Enchères terminées des comptes choisis (vendues ou non ; annulées exclues), classées par score vente <b>à leur mise de départ</b>. Score enregistré lors de la mise en vente (extension 0.37.0 et plus), sinon recalculé avec les prix connus aujourd'hui. « % des ventes » = part de la tranche dans le nombre total de cartes vendues ; « % des gains » = part dans le total des W gagnés. Le score lui-même n'est pas modifié (tri inchangé). « Vendue après N enchères » et « Enchères pour l'objectif » partent du % vendues réel de la tranche, pour la durée choisie (ex. durée 1 h, 4 enchères = « 4 enchères d'une heure »). « peu de données » : moins de 30 enchères dans la tranche, chiffres peu sûrs. Les 10 tranches restent toujours affichées.</p>
+      <div class="tablewrap"><table id="scoreTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>🔎 Ce qui se vend</h2>
+        <select id="anDays"><option value="7">7 jours</option><option value="30" selected>30 jours</option><option value="90">90 jours</option></select>
+        <span class="small muted" id="anInfo"></span>
+        <p class="hint">Tous les comptes, d'après la mémoire longue du hub. Taux de vente et W gagnés par mise en vente, selon la rareté, la mise rapportée au prix moyen, la durée, l'heure de fin et le nombre de tours (un invendu revient et repart). En dessous : constats et réglages de la vente en boucle à envisager (rien n'est changé tout seul).</p></div>
+      <div id="anFacts"></div>
+      <div class="rulecols" id="anTables"></div>
+      <div class="rulecols">
+        <div><h3>Ce qui rapporte le plus</h3><div class="tablewrap"><table id="anTop"><thead></thead><tbody></tbody></table></div></div>
+        <div><h3>Jamais vendu (3 tours ou plus)</h3><div class="tablewrap"><table id="anNever"><thead></thead><tbody></tbody></table></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Dernières ventes</h2>
+        <input id="salesFilter" placeholder="Filtrer (carte, rareté…)" autocomplete="off">
+      </div>
+      <div class="tablewrap"><table id="soldTable"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="tab-tags" hidden>
+    <div class="kpis" id="tagsKpis"></div>
+    <div class="card"><div class="card-head"><h2>Par compte</h2><button class="ghost small-btn" id="tagsPerToggle">Voir le détail par compte ▾</button></div>
+      <div id="tagsPerWrap"><p class="hint" id="tagsPerHint" hidden>Étiquettes posées ces 24 h par l'extension de chaque compte : par une règle d'étiquetage (mot-clé ou rareté), « Non vendu » (vente en boucle), carte gagnée aux enchères ; retirées depuis ce hub.</p>
+      <div class="tablewrap"><table id="tagsTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div></div></div>
+    <div class="card"><div class="card-head"><h2>🧩 Règles d'étiquetage automatique (tous les comptes)</h2>
+      <p class="hint">Les règles au contenu identique (mots-clés, où chercher) sont regroupées : une modification s'applique à tous les comptes du groupe, chacun gardant le <b>nom de son étiquette</b>. « + rattacher » ajoute à un groupe la règle d'un autre compte (elle prendra le contenu du groupe). Chaque extension applique le changement à son prochain contact (≤ 1 min), sans requête au site ; les cartes déjà étiquetées ne changent pas.</p></div>
+      <div id="rulesBox"></div></div>
+    <div class="card"><div class="card-head"><h2>Étiquettes les plus portées</h2><p class="hint">Cartes des collections choisies qui portent chaque étiquette. Les étiquettes automatiques sont regroupées par fonction (leur nom diffère d'un compte à l'autre ; il reste inchangé dans l'extension). 🛡 = étiquette exclue (carte jamais vendue ni défaussée par les automatismes) sur au moins un compte.</p></div>
+      <div class="tablewrap"><table id="tagsByName"><thead></thead><tbody></tbody></table></div></div>
+    <div class="card">
+      <div class="card-head"><h2>Dernières étiquettes</h2>
+        <div class="row">
+          <select id="tagsSource"><option value="">Toutes les origines</option><option value="rule">Règle</option><option value="rarity">Rareté</option><option value="unsold">Non vendu</option><option value="won">Enchère gagnée</option><option value="hub">HubMasters (ajout)</option><option value="removed">Retirée</option></select>
+          <select id="tagsKeyword" title="Mot-clé de la règle qui a posé l'étiquette"><option value="">Tous les mots-clés</option></select>
+          <button class="ghost small-btn" id="tagsKwCfg" title="Paramètres : regrouper des mots-clés (ex. *pirate*, *Corsaire*, *Flibustier* → « Pirates »)">⚙</button>
+          <input id="tagsFilter" placeholder="Filtrer (carte, étiquette, mot-clé…)" autocomplete="off">
+        </div>
+      </div>
+      <div id="kwPanel" class="card subtle" hidden style="margin:10px 0"></div>
+      <div class="tablewrap"><table id="tagLogTable"><thead></thead><tbody></tbody></table></div>
+      <p class="small muted" id="tagLogInfo"></p>
+    </div>
+  </section>
+
+  <section id="tab-discard" hidden>
+    <div class="card"><div class="card-head"><h2>Défausses</h2><p class="hint">Cartes défaussées avec succès, d'après le journal de défausse de chaque compte. L'extension ne garde que les 5 000 dernières défausses par compte : un total de 5 000 veut dire « au moins 5 000 ».</p></div><div class="tablewrap"><table id="discTable"><thead></thead><tbody></tbody><tfoot></tfoot></table></div></div>
+  </section>
+
+  <section id="tab-admin" hidden>
+    <div class="card">
+      <div class="card-head"><h2>Sessions</h2>
+        <input type="password" id="adminPin" autocomplete="current-password" placeholder="mot de passe du hub" style="width:14em">
+        <p class="hint"><b>Toujours allumée</b> ou <b>à la demande</b> (allumée seulement pour ses tâches : paquets, ventes, demandes). Plusieurs sessions : cochez-les, puis « Pour les cochées ». Une extinction attend toujours l'accord de l'extension (jamais pendant une enchère auto à moins de 20 min, une tâche, une ouverture de paquets ou une vérification du site). Mot de passe du hub demandé une fois (retenu tant que la page reste ouverte).</p></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap;margin:4px 0 8px"><span class="small" id="adminSum"></span><span class="grow"></span>
+        <span class="small muted">Cocher :</span>
+        <button class="ghost small-btn" data-apick="all">toutes</button><button class="ghost small-btn" data-apick="num">numérotées</button>
+        <button class="ghost small-btn" data-apick="recent">récentes</button><button class="ghost small-btn" data-apick="buy">acheteuses</button>
+        <button class="ghost small-btn" data-apick="od">à la demande</button><button class="ghost small-btn" data-apick="none">aucune</button>
+        <select id="adminBulkAct"><option value="">Pour les cochées…</option><option value="od1">passer « à la demande »</option><option value="od0">passer « toujours allumée »</option><option value="start">allumer</option><option value="stop">éteindre</option></select>
+        <button id="adminBulkGo">Appliquer</button></div>
+      <div id="adminMsg"></div>
+      <div class="tablewrap"><table id="adminSessions"><thead></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card">
+      <details id="swBox"><summary style="cursor:pointer"><b>🧪 Lectures du site sans onglet</b> <span class="small muted" id="swSum"></span></summary>
+        <p class="hint" style="margin-top:8px">Les lectures (prix, collection, enchères…) passent par l'arrière-plan de l'extension, sans onglet du site ; les écritures et les opérations de la page restent dans l'onglet. Au moindre refus ou réponse illisible, l'extension se replie sur l'onglet (3 échecs : onglet pendant 1 h).</p>
+        <div class="chips small" id="swSids"></div>
+        <div class="row" style="margin-top:6px"><button class="ghost" id="swSave">Enregistrer</button></div>
+        <div class="tablewrap" style="margin-top:8px"><table id="swTable"><thead></thead><tbody></tbody></table></div>
+      </details>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>🔄 Échange automatique</h2>
+        <p class="hint">Chaque donneur envoie à SON receveur (groupes ci-dessous) TOUTES ses cartes étiquetées par une règle d'étiquetage auto (limite du site : 100 cartes au total par échange, contreparties comprises, soit 33 cartes données au plus ; le reste part à l'échange suivant) et des W (au hasard entre solde − 1 000 et solde, par 100, 8 000 au plus ; au-delà de 8 000 de solde : 7 000 à 8 000), contre le double de cartes de même rareté sans étiquette du receveur (sinon 1 + 2, ou 3, de la rareté d'en dessous). Le receveur vérifie et accepte, puis étiquette les cartes reçues. Envoi automatique dès 8 000 W ou dès que le donneur a le nombre de cartes étiquetées tiré au hasard entre le minimum et le maximum ci-dessous (nouveau tirage après chaque envoi ; 15 et 15 = toujours 15) ; blocage du site : nouvel essai 1 h plus tard, puis alerte.</p></div>
+      <div class="row"><label class="switch"><input type="checkbox" id="trEnabled"><span><b>Envoi automatique</b></span></label>
+        <label class="switch"><input type="checkbox" id="trIncL"><span>avec les L</span></label>
+        <label class="small">envoi dès <input id="trMin" type="number" min="1" max="33" style="width:4em"> à <input id="trMax" type="number" min="1" max="33" style="width:4em"> cartes étiquetées</label>
+        <button class="ghost" id="trSave">Enregistrer</button>
+        <select id="trWho"></select><button id="trNow">Envoyer maintenant</button><span class="small muted" id="trState"></span></div>
+      <div class="small" id="trGroups" style="margin-top:8px"></div>
+      <details style="margin-top:6px"><summary class="small">Affecter les donneurs aux receveurs</summary>
+        <div class="chips small" id="trAssign" style="margin-top:6px"></div>
+        <div class="row" style="margin-top:6px"><button class="ghost" id="trAssignSave">Enregistrer les groupes</button>
+          <span class="small muted">Un receveur ne peut pas être donneur. « — » : le compte ne donne pas.</span></div>
+      </details>
+      <div class="tablewrap" style="margin-top:8px"><table id="trTable"><thead></thead><tbody></tbody></table></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>🔊 Son du site</h2>
+        <p class="hint">Même effet que le bouton « Sons » des préférences du site, sur toutes les sessions (aucune requête au site).</p></div>
+      <div class="row"><button class="ghost" id="soundOff">🔇 Couper le son partout</button><button class="ghost" id="soundOn">🔊 Rétablir le son partout</button>
+        <span class="small muted" id="soundState"></span></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>🎄 Thème des fêtes du site</h2>
+        <p class="hint">Même effet que l'interrupteur « Thème des fêtes » des préférences du site (guirlandes animées : carte graphique et processeur chargés en continu), sur toutes les sessions. Aucune requête au site ; chaque extension (0.76.0 ou plus) recharge ensuite les onglets du site quand la session est libre, hors pause de nuit.</p></div>
+      <div class="row"><button class="ghost" id="holidayOff">🚫 Désactiver partout</button><button class="ghost" id="holidayOn">🎄 Réactiver partout</button>
+        <span class="small muted" id="holidayState"></span></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>🔁 Politique de vente</h2>
+        <p class="hint">Réglages de la vente en boucle envoyés aux comptes cochés (au contact suivant, ≤ 1 min) : une vente en boucle en cours est mise à jour (ses cartes et compteurs sont gardés) ; sinon elle est démarrée seulement si « démarrer » est coché. Cartes non vendues <span id="unsTours">5</span> fois depuis leur dernière vente : « suspectes », plus remises en vente.</p></div>
+      <div class="row" style="align-items:flex-end;flex-wrap:wrap">
+        <label class="field">Mise de départ (% du prix moyen)<input type="number" id="polStart" min="1" max="1000" value="100" style="width:7em"></label>
+        <label class="field">Prix minimum (%)<input type="number" id="polFloor" min="1" max="1000" value="50" style="width:7em"></label>
+        <label class="field">Baisse par invendu (%)<input type="number" id="polStep" min="0" max="90" value="0" style="width:7em"></label>
+        <label class="field">Durée<select id="polDur"><option value="60">1 h</option><option value="180">3 h</option><option value="360">6 h</option><option value="720">12 h</option></select></label>
+        <label class="field">« Non vendu » après (tours) C / PC<input type="number" id="polTLow" min="0" max="100" value="2" style="width:5em"></label>
+        <label class="field">R / SR<input type="number" id="polTMid" min="0" max="100" value="3" style="width:5em"></label>
+        <label class="field">UR / L<input type="number" id="polTHigh" min="0" max="100" value="5" style="width:5em"></label>
+        <label class="field">Tours au prix minimum<input type="number" id="polFloorTours" min="0" max="100" value="1" style="width:5em"></label>
+        <label class="field">Prix prudent si &lt; … ventes<input type="number" id="polMinSales" min="0" max="100" value="3" style="width:5em"></label>
+        <label class="field">× prix habituel<input type="number" id="polMult" min="1" max="20" step="0.5" value="2" style="width:5em"></label>
+      </div>
+      <div class="chips small" id="polTargets" style="margin-top:8px"></div>
+      <div class="row" style="margin-top:8px"><label class="row small"><input type="checkbox" id="polStartLoop"> démarrer la vente en boucle là où elle est arrêtée</label>
+        <button id="polSend">Envoyer aux comptes cochés</button><span class="small muted" id="polState"></span></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>➕ Ajouter un compte</h2>
+        <p class="hint">Crée le profil Chrome, le raccourci « Chrome &lt;nom&gt; » et son icône, puis ouvre la session. Ensuite, dans cette nouvelle fenêtre : 1) se connecter au site ; 2) charger l'extension (voir ci-dessous). Le compte apparaît alors partout dans le hub. Aucune liste de comptes à modifier ailleurs. Mot de passe du hub demandé (champ en haut de l'onglet).</p></div>
+      <div class="row" style="align-items:flex-end">
+        <label class="field">Nom<input id="addName" placeholder="12, admin…" style="width:9em" autocomplete="off"></label>
+        <label class="field">Rôle<select id="addRole"><option value="numbered">numéroté (paquets, ventes ; peut être « à la demande »)</option><option value="buyer">acheteur (toujours allumé, achats)</option></select></label>
+        <button id="addBtn">Ajouter le compte</button>
+      </div>
+      <div id="addPending"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Santé du PC</h2></div>
+      <div class="bars" id="adminHealth"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Pool partagé des prix</h2>
+        <p class="hint">Une demande de prix de plus de <span id="adminPoolX">100</span> cartes est découpée en lots de 50, répartis entre le compte d'origine et les comptes qui aident (jamais celui qui surveille le marché). Monter progressivement en surveillant les blocages du site.</p></div>
+      <div class="row" style="align-items:flex-end">
+        <label class="field">Comptes qui aident au plus<input type="number" id="adminHelpers" min="0" max="20" step="1" style="width:6em"></label>
+        <button class="ghost" id="adminHelpersSave">Enregistrer</button>
+        <span class="small muted" id="adminPoolInfo"></span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>Journal des sessions</h2><p class="hint" id="adminUpdate"></p></div>
+      <div class="tablewrap"><table id="adminEvents"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+  <section id="tab-journal" hidden>
+    <div class="card">
+      <div class="card-head"><h2>Journal</h2>
+        <select id="logLevel"><option value="all">Tout</option><option value="warn" selected>Avertissements et erreurs</option><option value="error">Erreurs seulement</option></select>
+        <input id="logFilter" placeholder="Filtrer le texte" autocomplete="off">
+      </div>
+      <div class="tablewrap"><table id="logTable"><thead></thead><tbody></tbody></table></div>
+      <p class="small muted">Les 300 dernières lignes de chaque compte.</p>
+    </div>
+  </section>
+</main>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

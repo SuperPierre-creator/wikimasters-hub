@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Lance les sessions Chrome du projet : une session = un profil Chrome distinct = un compte du site.
+# Chaque dossier $WMA_PROFILES_DIR/instance-<id> est une session (aucune liste codée en dur : créer le dossier, ou
+# utiliser « Ajouter un compte » dans l'Administration du hub, suffit). Ordre : numéros d'abord (croissants), puis noms.
+# Chaque session s'ouvre sur la page des paquets. Une session déjà ouverte n'est pas touchée.
+#
+# Usage : chrome-sessions            toutes les sessions
+#         chrome-sessions <id>       une seule session (ex. raccourci de bureau « Chrome <id> », ou réveil par le hub)
+#         chrome-sessions --boot     toutes, après une courte attente (lancement à l'ouverture de session du bureau)
+#
+# Variables (facultatives) :
+#   WMA_PROFILES_DIR  dossier des profils (défaut : $HOME/.wikimasters-profiles) — le même que WMR_BASE du hub
+#   WMA_START_URL     page ouverte au lancement (défaut : https://www.wiki-masters.com/pulls)
+#   WMA_CHROME        commande de Chrome (défaut : google-chrome)
+#   WMA_BOOT_DELAY    attente de --boot en secondes (défaut : 15)
+#
+# Conçu pour Linux avec systemd (session utilisateur). Sans systemd-run, Chrome est lancé en arrière-plan simplement
+# (mode dégradé : pas d'isolation mémoire). macOS / Windows : non pris en charge par ce script (voir LISEZMOI.md).
+BASE="${WMA_PROFILES_DIR:-$HOME/.wikimasters-profiles}"
+URL="${WMA_START_URL:-https://www.wiki-masters.com/pulls}"
+CHROME="${WMA_CHROME:-google-chrome}"
+LIST="$(ls -d "$BASE"/instance-* 2>/dev/null | sed 's#.*/instance-##' | awk '/^[0-9]+$/{printf "%08d %s\n",$0,$0; next}{print "z" $0, $0}' | sort | awk '{print $2}' | tr '\n' ' ')"
+case "${1:-}" in
+    --boot) sleep "${WMA_BOOT_DELAY:-15}" ;;   # bureau et réseau pas encore prêts juste après l'ouverture de session
+    '') ;;
+    *) if [ -d "$BASE/instance-$1" ]; then LIST="$1"; else echo "Session inconnue : $1 (dossier $BASE/instance-$1 absent)" >&2; exit 1; fi ;;
+esac
+[ -n "$LIST" ] || { echo "Aucune session : créer un dossier $BASE/instance-<id> (ou « Ajouter un compte » dans le hub)." >&2; exit 1; }
+
+# GNOME (réglage « nouvelles fenêtres : strict ») : une fenêtre lancée sans jeton d'activation s'ouvre DERRIÈRE la fenêtre
+# en cours. Lancée depuis son icône, la session reçoit un jeton (XDG_ACTIVATION_TOKEN / DESKTOP_STARTUP_ID) : il est
+# transmis à Chrome (systemd-run ne transmet pas l'environnement) pour que la fenêtre passe devant.
+ENVARGS=()
+[ -n "${XDG_ACTIVATION_TOKEN:-}" ] && ENVARGS+=(--setenv=XDG_ACTIVATION_TOKEN="$XDG_ACTIVATION_TOKEN")
+[ -n "${DESKTOP_STARTUP_ID:-}" ] && ENVARGS+=(--setenv=DESKTOP_STARTUP_ID="$DESKTOP_STARTUP_ID")
+HAVE_SYSTEMD=0; command -v systemd-run >/dev/null && systemctl --user show-environment >/dev/null 2>&1 && HAVE_SYSTEMD=1
+
+# Processus principal de Chrome pour ce profil (les processus enfants portent --type=…).
+main_running() {
+    pgrep -u "$(id -u)" -af -- "--user-data-dir=$1( |$)" 2>/dev/null | grep -v -- '--type=' | grep -q .
+}
+
+for i in $LIST; do
+    DIR="$BASE/instance-$i"
+    UNIT="chrome-instance-$i"
+    mkdir -p "$DIR"
+    ARGS=(--user-data-dir="$DIR" --no-first-run --no-default-browser-check --start-maximized
+          --class="chrome-instance-$i"   # classe de fenêtre propre à la session (icône distincte dans le dock)
+          # Une fenêtre cachée par les autres sessions voit ses minuteries ralenties par Chrome (constaté : 1 passage toutes
+          # les 9 min au lieu de quelques secondes) : l'ouverture des paquets et les enchères auto de l'extension en
+          # dépendent. Ces trois options gardent la page active même cachée ou réduite.
+          --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding)
+    if main_running "$DIR"; then
+        continue   # session déjà ouverte : ne rien faire
+    fi
+    if [ "$HAVE_SYSTEMD" = 1 ] && systemctl --user is-active --quiet "$UNIT.service"; then
+        # Unité encore active SANS Chrome (processus d'aide resté après un plantage ou une fermeture) : elle bloquait la
+        # relance. Elle est arrêtée, sauf dans la minute qui suit son lancement (Chrome pas encore démarré).
+        since=$(systemctl --user show -p ActiveEnterTimestampMonotonic --value "$UNIT.service" 2>/dev/null)
+        up=$(awk '{printf "%d", $1 * 1000000}' /proc/uptime)
+        if [ -z "$since" ] || [ "$(( up - since ))" -lt 60000000 ]; then continue; fi   # lancement en cours
+        systemctl --user stop "$UNIT.service"
+    fi
+    # Statistiques internes de Chrome (BrowserMetrics/BrowserMetrics-*.pma) : fichier projeté en mémoire que le noyau
+    # réécrit sur le disque toutes les ~30 s (mesuré en décembre 2026 : environ 2/3 des écritures du SSD avec une vingtaine
+    # de sessions). Il est placé en mémoire vive (tmpfs de $XDG_RUNTIME_DIR) par un lien symbolique. L'option
+    # --disable-features=PersistentHistograms était sans effet (Chrome 159).
+    RUN="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    if [ -d "$RUN" ]; then
+        MET="$RUN/chrome-metrics/instance-$i"
+        mkdir -p "$MET"
+        if [ ! -L "$DIR/BrowserMetrics" ]; then rm -rf "$DIR/BrowserMetrics"; ln -s "$MET" "$DIR/BrowserMetrics"; fi
+    fi
+    if [ "$HAVE_SYSTEMD" = 1 ]; then
+        # Chaque session dans sa propre unité systemd : en cas de manque de mémoire, le noyau ne tue qu'un onglet (ou
+        # cette session), jamais le terminal ni les autres programmes lancés depuis le même endroit (OOMPolicy=continue).
+        # OOMScoreAdjust=500 : une session est sacrifiée avant le bureau ; le hub (900) est sacrifié avant une session.
+        systemctl --user reset-failed "$UNIT.service" 2>/dev/null
+        systemd-run --user --quiet --collect --unit="$UNIT" \
+            -p OOMPolicy=continue -p OOMScoreAdjust=500 \
+            --description="Chrome session $i (wiki-masters)" "${ENVARGS[@]}" \
+            "$CHROME" "${ARGS[@]}" "$URL"
+    else
+        nohup "$CHROME" "${ARGS[@]}" "$URL" >/dev/null 2>&1 &
+    fi
+    [ "$LIST" = "${LIST% *}" ] || sleep 1   # plusieurs sessions : démarrages espacés
+done

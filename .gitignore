@@ -1,0 +1,11 @@
+# Données du hub (bases SQLite, tâches, journaux, mot de passe) : jamais dans le dépôt
+hub/data/
+# Python
+__pycache__/
+*.pyc
+# Fichier temporaire des tests de l'extension
+assistant/tests/_boot.html
+# Clés privées (empaquetage .crx éventuel), systèmes
+*.pem
+.DS_Store
+Thumbs.db

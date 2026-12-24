@@ -1,0 +1,21 @@
+# Hub (tableau de bord des sessions) en service systemd UTILISATEUR.
+# Installation : copier dans ~/.config/systemd/user/, adapter le chemin de ExecStart si le projet n'est pas dans
+# ~/wikimasters-hub, puis : systemctl --user daemon-reload && systemctl --user enable --now wikimasters-hub
+# (%h = dossier personnel). Pour qu'il tourne sans session ouverte : loginctl enable-linger <utilisateur>.
+[Unit]
+Description=WikiMasters hub (tableau de bord des sessions Chrome, réseau local)
+After=default.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I %h/wikimasters-hub/hub/server.py
+# WMR_ALLOW : adresses autorisées. Par défaut la machine seule ; pour un téléphone ou un autre PC du réseau local,
+# ajouter son réseau, ex. : WMR_ALLOW=127.0.0.0/8,::1/128,<réseau local>/24
+Environment=WMR_PORT=8090 WMR_BIND=0.0.0.0 WMR_ALLOW=127.0.0.0/8,::1/128
+# Dossier des profils (le même que WMA_PROFILES_DIR du lanceur) :
+#Environment=WMR_BASE=%h/.wikimasters-profiles
+Restart=always
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=default.target

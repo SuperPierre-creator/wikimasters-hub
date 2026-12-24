@@ -1,0 +1,4 @@
+# Dépendance FACULTATIVE du hub (le reste n'utilise que la bibliothèque standard de Python ≥ 3.8).
+# Pillow : dessin de l'icône d'un compte ajouté depuis le hub (outil « Ajouter un compte », Linux seulement).
+# Installation : pip install -r requirements-optional.txt
+Pillow

@@ -1,0 +1,23 @@
+<!doctype html><pre id="o">…</pre><script>
+const out = (t) => { document.getElementById("o").textContent += "\n" + t; };
+window.addEventListener("error", (e) => out("ERR " + e.message + " " + e.filename + ":" + e.lineno));
+window.addEventListener("unhandledrejection", (e) => out("REJ " + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
+const listeners = {};
+const deep = (path) => new Proxy(function () {}, {
+  get(_t, k) {
+    if (k === "then") return undefined;
+    if (k === "addListener") return (fn) => { (listeners[path] = listeners[path] || []).push(fn); };
+    if (path === "runtime" && k === "getManifest") return () => ({ version: "0.0.0" });
+    if (path === "runtime" && k === "getURL") return (p) => "../extension/" + (p || "");
+    if (path === "runtime" && k === "id") return "x";
+    if (k === "get" && path.startsWith("storage")) return async () => ({});
+    if (k === "get" && path === "alarms") return async () => undefined;
+    return deep(path ? path + "." + String(k) : String(k));
+  },
+  apply() { return Promise.resolve(undefined); },
+});
+window.chrome = new Proxy({}, { get: (_t, k) => deep(String(k)) });
+import("../extension/background.js").then(async () => {
+  out("MODULE OK ; écouteurs : " + Object.keys(listeners).join(", "));
+}).catch((e) => out("IMPORT ERR " + (e.stack || e.message)));
+</script>
