@@ -152,6 +152,8 @@ commenté (voir la convention des commentaires dans [docs/REPRISE.md](docs/REPRI
 
 ## Licence
 
-Aucune licence n'est accordée : **tous droits réservés**. Le code est partagé pour information et pour une reprise
-éventuelle, mais sa réutilisation, sa modification ou sa redistribution demandent l'accord préalable des auteurs
-(« les contributeurs de WikiMasters Assistant »).
+Distribué sous **licence MIT** (voir le fichier [`LICENSE`](LICENSE)) : chacun peut utiliser, copier, modifier,
+redistribuer ou intégrer ce code, y compris dans un autre projet, à condition de conserver la mention de copyright
+(« Les contributeurs de WikiMasters Assistant ») et le texte de la licence. Le logiciel est fourni « tel quel »,
+sans aucune garantie : les auteurs ne sont pas responsables des conséquences de son utilisation (par exemple
+une restriction de compte décidée par le site).
