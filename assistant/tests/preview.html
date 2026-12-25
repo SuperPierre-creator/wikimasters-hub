@@ -96,6 +96,19 @@ const store = {
     { at: now, value: 4200 + i * 180, balance: 150 + i * 40, cards: 120 + i * 5, pulls: 100 + i * 25, sold: i * 6, achievements: i > 3 ? 185 : 0 }])),
   pullAgg: { total: { C: 300, PC: 60, R: 20, SR: 6, UR: 1 }, byDay: {}, count: 387 },
 };
+// « ?demo=1 » : jeu de démonstration inventé (tests/demo-data.js) pour les captures d'écran de docs/captures/.
+const DEMO = /[?&]demo=1\b/.test(location.search);
+let demoVersion = null;
+if (DEMO) {
+  const m = await import("./demo-data.js");
+  const d = m.demoDashboard({ collectionRecord, DEFAULT_SETTINGS, now });
+  demoVersion = m.DEMO_VERSION;
+  items.splice(0, items.length, ...d.items); pulls.splice(0, pulls.length, ...d.pulls);
+  for (const k of Object.keys(prices)) delete prices[k];
+  Object.assign(prices, d.prices); Object.assign(summaries, d.summaries);
+  for (const k of Object.keys(store)) delete store[k];
+  Object.assign(store, d.store);
+}
 if (N) {
   store.tagOptions = [...new Set(items.flatMap((c) => c.tags))].sort();
   store.log = Array.from({ length: 300 }, (_, i) => ({ at: new Date(now - i * 60e3).toISOString(), level: i % 17 ? "info" : "warn", message: `Ligne de journal simulée n° ${i} : prix chargés, enchères relues, rien d'anormal.` }));
@@ -141,7 +154,7 @@ window.chrome = {
     onChanged: { addListener: (f) => listeners.add(f), removeListener: (f) => listeners.delete(f), hasListener: (f) => listeners.has(f) },
   },
   runtime: {
-    getManifest: () => ({ version: "0.1.0 (aperçu)" }), getURL: (p) => p, reload() {},
+    getManifest: () => ({ version: DEMO ? demoVersion : "0.1.0 (aperçu)" }), getURL: (p) => p, reload() {},
     sendMessage: async (msg) => {
       window.__sent.push(msg);
       if (msg.cmd === "saveSettings") { write({ settings: { ...store.settings, ...msg.settings } }); return { ok: true }; }

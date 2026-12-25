@@ -37,6 +37,9 @@ Détail : [FONCTIONNALITES-EXTENSION.md](FONCTIONNALITES-EXTENSION.md) et [FONCT
 | **Administration** | Sessions toujours allumées ou **à la demande** (Linux), **échange automatique** en groupes donneur → receveur, son et thème des fêtes du site, politique de vente commune, cartes suspectes, lectures sans onglet, ajout de compte, santé du PC, pool partagé des prix. |
 | **Automatismes** | Mise à jour automatique des extensions, pool de prix (le plus récent gagne), lots de 50 prix répartis entre comptes, mémoire longue, sessions à la demande. |
 
+Captures du hub et de l'extension (données simulées) : section « Aperçu » du [README](../README.md#aperçu), fichiers
+dans [`captures/`](captures/).
+
 ## Garde-fous communs
 
 Confirmation avant tout acte irréversible ; mot de passe du hub pour les actions sensibles ; L / L+ jamais défaussées,

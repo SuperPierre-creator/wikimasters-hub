@@ -13,9 +13,17 @@ const store = {
   pullAgg: { total: { C: 300, PC: 60, R: 20, SR: 6, UR: 1 }, byDay: {} },
   snipeSpend: [{ at: new Date(now).toISOString(), amount: 6 }],
 };
+// « ?demo=1 » : jeu de démonstration inventé (tests/demo-data.js) pour les captures d'écran de docs/captures/.
+let version = "aperçu";
+if (/[?&]demo=1\b/.test(location.search)) {
+  const m = await import("./demo-data.js");
+  for (const k of Object.keys(store)) delete store[k];
+  Object.assign(store, m.demoPopup({ DEFAULT_SETTINGS, now }));
+  version = m.DEMO_VERSION;
+}
 window.chrome = {
   storage: { local: { get: async (keys) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map((k) => [k, store[k]])) }, onChanged: { addListener() {} } },
-  runtime: { getManifest: () => ({ version: "aperçu" }), getURL: (p) => p, sendMessage: async () => ({ ok: true }) },
+  runtime: { getManifest: () => ({ version }), getURL: (p) => p, sendMessage: async () => ({ ok: true }) },
 };
 const html = await fetch("../extension/popup.html", { cache: "no-store" }).then((r) => r.text());
 const doc = new DOMParser().parseFromString(html, "text/html");

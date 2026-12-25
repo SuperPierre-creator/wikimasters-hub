@@ -25,12 +25,50 @@ Une version **autonome** de l'extension (sans hub) existe à part ; ce dépôt-c
 
 ## Sommaire
 
+- [Aperçu](#aperçu)
 - [Architecture](#architecture)
 - [Compatibilité par système](#compatibilité-par-système)
 - [Démarrage rapide](#démarrage-rapide)
 - [Plan de la documentation](#plan-de-la-documentation)
 - [Vocabulaire](#vocabulaire)
 - [Licence](#licence)
+
+## Aperçu
+
+Captures faites avec des **données simulées** (six comptes inventés : Lune, Ombrelle, Corail, Azur, Sorbier, Galet ;
+cartes et montants inventés), sans session Chrome réelle ni connexion au site. Pour les refaire ou essayer
+l'interface : `python3 hub/tools/apercu.py` (voir [docs/REPRISE.md](docs/REPRISE.md#aperçu-avec-des-données-simulées)).
+
+### Le hub (HubMasters)
+
+![Hub, vue d'ensemble](docs/captures/hub-vue-ensemble.png)
+*Vue d'ensemble : solde, valeur, tirages et ventes de tous les comptes, état de chaque session.*
+
+![Hub, évolution](docs/captures/hub-evolution.png)
+*Évolution : une courbe par compte (ici le solde sur 30 jours).*
+
+![Hub, collections](docs/captures/hub-collections.png)
+*Collections : les cartes de plusieurs comptes dans un seul classement, avec prix partagés, ventes en cours et prix fixes des L+.*
+
+![Hub, ventes](docs/captures/hub-ventes.png)
+*Ventes : ventes des dernières 24 h par compte, vente en boucle, statistiques par tranche de score.*
+
+![Hub, alertes](docs/captures/hub-alertes.png)
+*Alertes : légendaires suivies mises en vente sur le marché, enchère auto en un clic et achat automatique.*
+
+![Hub, administration](docs/captures/hub-administration.png)
+*Administration : sessions toujours allumées ou à la demande, version de chaque extension, requêtes par minute.*
+
+### L'extension (dans chaque session)
+
+L'interface est la même que celle de la version autonome ; d'autres captures du tableau de bord se trouvent dans le
+README de la version autonome.
+
+<p align="center"><img src="docs/captures/extension-popup.png" alt="Popup de l'extension" width="300"></p>
+<p align="center"><em>La popup : prochaine ouverture automatique, paquets restants, raccourcis et réglages principaux.</em></p>
+
+![Extension, Plus chères et vente](docs/captures/extension-plus-cheres.png)
+*Tableau de bord de l'extension, « Plus chères et vente » : collection du compte classée par prix moyen, filtres et mise en vente.*
 
 ## Architecture
 

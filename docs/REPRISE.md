@@ -29,7 +29,7 @@ reprennent la même convention dans leur titre. Résumé par période : [HISTORI
 ```
 wikimasters-hub/
 ├─ README.md                    présentation, schéma, compatibilité
-├─ docs/                        cette documentation
+├─ docs/                        cette documentation ; captures/ = captures d'écran (données simulées)
 ├─ assistant/                   EXTENSION (WikiMasters Assistant 0.80.0)
 │  ├─ extension/                dossier à charger dans Chrome (« non empaquetée »)
 │  │  ├─ manifest.json          MV3 ; permissions storage, unlimitedStorage, alarms, scripting ;
@@ -51,7 +51,8 @@ wikimasters-hub/
 │  │  └─ icons/
 │  ├─ tests/                    tests.html + tests.js (tests de logique, de garde et de rendu),
 │  │                            idb.html (vraie base IndexedDB), live-sim.html (simulation de la page
-│  │                            Paquets), preview.html / popup-preview.html (aperçus avec données simulées)
+│  │                            Paquets), preview.html / popup-preview.html (aperçus avec données simulées ;
+│  │                            ?demo=1 = jeu de démonstration de demo-data.js, celui des captures)
 │  ├─ tools/                    run_tests.sh, test_idb.py, cdp.py, publier.sh, peut_redemarrer.py,
 │  │                            chrome_debug.sh, mesure_tableau.py, verif_tags.py (voir tools/LISEZMOI.txt)
 │  └─ outils/lire_stockage.py   lecture seule du chrome.storage d'un profil sur disque (diagnostic)
@@ -64,6 +65,7 @@ wikimasters-hub/
 │  ├─ idb_ro.py                 décodeur IndexedDB (enveloppe Blink + sous-ensemble V8)
 │  ├─ static/                   index.html, app.js (page unique), recap.css, ui.css
 │  ├─ tests/                    test_recap.py (unittest) + fixtures (données synthétiques)
+│  ├─ tools/apercu.py           aperçu de la page avec des comptes inventés (voir §4, « Aperçu »)
 │  └─ data/                     créé au premier lancement (jamais versionné) : voir §3
 └─ sessions/                    LANCEUR (Linux)
    ├─ chrome-sessions           une session Chrome par dossier instance-<id>, dans une unité systemd
@@ -196,6 +198,8 @@ bash tools/run_tests.sh            # dernière ligne : « VERDICT : OK » ou « 
   commandes acceptées depuis un onglet du site = liste `SITE_TAB_CMDS`.
 - Aperçus : servir le dossier (`python3 -m http.server --bind 127.0.0.1`) et ouvrir `tests/preview.html` (tableau de
   bord simulé), `tests/popup-preview.html`, `tests/live-sim.html` (page Paquets avec vérification simulée).
+  `?demo=1` sur les deux premiers : jeu de démonstration inventé de `tests/demo-data.js` (celui des captures de
+  `docs/captures/`) ; les tests ne l'utilisent pas.
 
 ### Hub
 
@@ -205,7 +209,28 @@ python3 -m unittest discover -s tests     # 175 tests (1 ignoré sans WMR_REAL_P
 ```
 
 Les tests Python ne chargent pas `static/app.js` : après toute modification de la page, l'ouvrir dans un Chrome sans
-affichage et vérifier qu'aucune exception JavaScript n'est levée (une erreur de syntaxe = page blanche).
+affichage et vérifier qu'aucune exception JavaScript n'est levée (une erreur de syntaxe = page blanche). L'aperçu
+ci-dessous sert à cela.
+
+### Aperçu avec des données simulées
+
+```bash
+python3 hub/tools/apercu.py            # ou --port N ; affiche l'adresse http://127.0.0.1:<port>/ ; Ctrl+C pour arrêter
+```
+
+- Lance le **vrai serveur** (`server.py` importé : mêmes routes `/api/*`, mêmes calculs, même page) sur six comptes
+  inventés (Lune, Ombrelle, Corail, Azur, Sorbier, Galet) dont le stockage d'extension est généré par le script :
+  collections, prix, ventes, tirages, journaux, alertes, sessions à la demande. Aucun profil Chrome n'est lu, aucune
+  session n'est lancée, aucune requête n'est faite au site.
+- Ce que le serveur écrit (mémoire longue `hub.db`, réglages, file des demandes) va dans un dossier temporaire
+  supprimé à l'arrêt (Ctrl+C ou SIGTERM). Écoute sur 127.0.0.1 seulement, sur un port libre par défaut (jamais
+  8090 sauf si on le demande).
+- Lecture seule : toutes les actions (POST) répondent 403. La santé du PC (Administration) est simulée elle aussi.
+- Bibliothèque standard uniquement. Les captures de `docs/captures/` ont été faites ainsi, dans un Chrome sans
+  affichage à profil temporaire (fenêtre de 1440 px de large, page seule).
+- Points de branchement (si le serveur change) : `list_sessions`, `read_profile`, `disk_mtime`, `Store.signature`,
+  `SYNC.trusted`, `Sessions.main_pid`, `admin_view` et `Handler.do_POST` sont remplacés au démarrage ; `HISTORY`,
+  `POOL` et `TRADES` sont créés dans le dossier temporaire (dans `main()` du serveur, normalement).
 
 ## 5. Procédure de mise à jour sûre
 
